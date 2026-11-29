@@ -40,26 +40,14 @@ def snapshot(*flags):
     return json.loads(agent("snapshot", *flags, "--json"))["data"]["nodes"]
 
 
-def locate(*names, scroll=False):
-    wanted = {name.casefold() for name in names}
-    for attempt in range(6):
-        for node in snapshot():
-            values = [str(node.get(key, "")).strip().casefold() for key in ("label", "identifier", "value", "text")]
-            rect = node.get("rect") or {}
-            if node.get("ref") and rect.get("height", 0) > 1 and wanted.intersection(values):
-                return "@" + node["ref"].lstrip("@")
-        if not scroll or attempt == 5:
-            break
-        # Swipe inside the form, away from the system tab rail.
-        events = [{"type": kind, "x": 0.42, "y": y} for kind, y in
-                  (("begin", 0.75), ("move", 0.63), ("move", 0.50), ("end", 0.36))]
-        control("gesture", json.dumps(events))
-    raise AssertionError(f"Could not find {names[0]}")
-
-
 def press(text, *, scroll=False):
     print(f"Press {text}", flush=True)
-    agent("press", locate(text, scroll=scroll))
+    selector = f"label={json.dumps(text)}"
+    if text in ("Home", "History"):
+        selector = "role=button " + selector
+    if scroll:
+        agent("scroll", "down", "--until", selector, "--max-passes", "5")
+    agent("press", selector)
 
 
 def check_panels(expanded):
@@ -87,14 +75,17 @@ def verify():
     press("90 ml", scroll=True)
     print("Find the bottle notes field", flush=True)
     note = "Duo fold test"
-    field = locate("Feeding notes", "Spit up slightly, very hungry, fell asleep...", scroll=True)
-    agent("fill", field, note)
+    # The empty iOS TextView joins its label and placeholder. Its editable role is stable.
+    agent("scroll", "bottom")
+    agent("fill", "editable=true", note)
     pose("fold")
-    agent("wait", f"value={json.dumps(note)}", "5000")
+    fields = [n for n in snapshot("--raw") if n.get("type") == "TextView"]
+    assert any(note in (n.get("value") or "") or note in (n.get("label") or "") for n in fields), "Folded note missing"
     screen("duo-folded-draft")
     with suppress(AssertionError):
         agent("keyboard", "dismiss")
-    press("SAVE FEEDING SESSION", scroll=True)
+    agent("scroll", "bottom")
+    press("SAVE FEEDING SESSION")
     press("Home")
     closed = check_panels(False)
     press("Care handoff", scroll=True)
