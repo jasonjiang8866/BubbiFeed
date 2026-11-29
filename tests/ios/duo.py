@@ -51,11 +51,34 @@ def reveal(selector):
 def press(text, *, scroll=False):
     print(f"Press {text}", flush=True)
     selector = f"label={json.dumps(text)}"
-    if text in ("Home", "History"):
-        selector = "role=button " + selector
     if scroll:
         reveal(selector)
     agent("press", selector)
+
+
+def wait_for_nodes(predicate, description):
+    deadline = time.monotonic() + 12
+    while True:
+        nodes = snapshot("--raw")
+        if predicate(nodes):
+            return nodes
+        if time.monotonic() >= deadline:
+            raise AssertionError(description)
+        time.sleep(0.4)
+
+
+def has_label(nodes, label):
+    return any(label in (node.get("label") or "") for node in nodes)
+
+
+def press_tab(label):
+    # The Duo's native tab rail can overlap the ordinary page in the AX tree.
+    # Tap its system button using the frame returned for the current display.
+    nodes = snapshot("--raw")
+    rect = next(node["rect"] for node in nodes
+                if node.get("type") == "Button" and node.get("label") == label)
+    agent("press", str(round(rect["x"] + rect["width"] / 2)),
+          str(round(rect["y"] + rect["height"] / 2)))
 
 
 def check_panels(expanded):
@@ -94,17 +117,23 @@ def verify():
     assert any(note in (n.get("value") or "") or note in (n.get("label") or "") for n in fields), "Folded note missing"
     screen("duo-folded-draft")
     with suppress(AssertionError):
-        agent("keyboard", "dismiss")
-    with suppress(AssertionError):
         agent("scroll", "bottom")
     press("SAVE FEEDING SESSION")
-    press("History")
-    agent("wait", "text", f'"{note}"', "5000")
-    press("Home")
+    wait_for_nodes(lambda nodes: not any(n.get("type") == "Keyboard" for n in nodes),
+                   "Keyboard still covers navigation after saving")
+    # Check the saved record after a cold launch, including the active baby's daily total.
+    agent("open", BUNDLE, "--platform", "ios", "--relaunch")
+    wait_for_nodes(lambda nodes: any(n.get("identifier") == "feeding-overview" for n in nodes),
+                   "Home did not load after relaunch")
     closed = check_panels(False)
     press("Care handoff", scroll=True)
-    agent("wait", "text", "1 bottle · 90 ml", "5000")
+    wait_for_nodes(lambda nodes: has_label(nodes, "1 bottle · 90 ml"), "Expected exactly one 90 ml bottle")
     screen("duo-saved-once")
+    press("Close handoff")
+    press_tab("History")
+    wait_for_nodes(lambda nodes: has_label(nodes, note) and has_label(nodes, "Edit bottle 90 ml"),
+                   "Saved bottle or its original note missing from History")
+    screen("duo-history")
     return f"PASS. Closed panels: {closed}. Open panels: {opened}. One 90 ml bottle, original note in History."
 
 

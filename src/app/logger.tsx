@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -214,6 +215,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
     } finally {
       savingFeed.current = false;
     }
+    Keyboard.dismiss();
     confettiRef.current?.trigger();
     show({
       title: 'Feeding logged',
