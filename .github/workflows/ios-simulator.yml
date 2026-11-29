@@ -22,13 +22,13 @@ jobs:
       - name: Check out the acceptance tools
         uses: actions/checkout@v4
         with:
-          ref: 205a2a6bde6bfb039404b95528f20e9cbfe85ee8
+          ref: 77ee1707b84d5a2e99e8001eb937651205ca1b48
           path: qa
           persist-credentials: false
       - name: Check out the app at the selected commit
         uses: actions/checkout@v4
         with:
-          ref: 2bf97b5d848a814724795092ed7de7407d39239e
+          ref: 77ee1707b84d5a2e99e8001eb937651205ca1b48
           path: app
           persist-credentials: false
       - uses: actions/setup-node@v4
