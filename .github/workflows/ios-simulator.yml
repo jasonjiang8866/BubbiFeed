@@ -22,7 +22,7 @@ jobs:
       - name: Check out the acceptance tools
         uses: actions/checkout@v4
         with:
-          ref: 1fc2ab1a8996472655ebc32cf2bd134835a3f617
+          ref: 205a2a6bde6bfb039404b95528f20e9cbfe85ee8
           path: qa
           persist-credentials: false
       - name: Check out the app at the selected commit
