@@ -1,6 +1,7 @@
 import type { NursingSession, NursingSide } from '@/utils/storage';
 
 export type BedsideTimerProps = {
+  partial: boolean;
   babyName: string;
   session: NursingSession;
   leftSeconds: number;
@@ -11,7 +12,7 @@ export type BedsideTimerProps = {
 };
 
 export function useBedsideTimer(_sessionId?: string) {
-  return { visible: false, close: () => {} };
+  return { visible: false, partial: false, close: () => {} };
 }
 
 export function BedsideTimer(_props: BedsideTimerProps) {

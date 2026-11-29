@@ -22,7 +22,7 @@ export function useBedsideTimer(sessionId?: string) {
       setPresented(sessionId);
     }
   }, [focused, partial, sessionId]);
-  return { visible: focused && !!sessionId && presented === sessionId, close: () => setPresented(undefined) };
+  return { visible: focused && !!sessionId && presented === sessionId, partial, close: () => setPresented(undefined) };
 }
 
 function KeepScreenOn() {
@@ -39,10 +39,12 @@ function Action({ label, onPress, primary }: { label: string; onPress: () => voi
   );
 }
 
-function TimerPanels({ babyName, session, leftSeconds, rightSeconds, onBack, onChange, onFinish }: BedsideTimerProps) {
+function TimerPanels({ partial, babyName, session, leftSeconds, rightSeconds, onBack, onChange, onFinish }: BedsideTimerProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const division = useReservedRegions().find(region => region.kind === 'division');
-  const split = bedsideSplit(division?.frame, size.width, size.height);
+  // A rotated inner display can leave behind its last division on the outer screen.
+  const split = bedsideSplit(partial ? division?.frame : undefined, size.width, size.height);
+  const shortLandscape = size.height < 500 && size.width >= 480 && size.width > size.height;
   const first = split && (split.across ? { width: split.start } : { height: split.start });
   const gap = split && (split.across ? { marginLeft: split.gap } : { marginTop: split.gap });
   const side = session.side;
@@ -51,7 +53,7 @@ function TimerPanels({ babyName, session, leftSeconds, rightSeconds, onBack, onC
   const elapsed = formatNursingTime(side === 'left' ? leftSeconds : rightSeconds);
 
   return (
-    <View style={[styles.root, split?.across && styles.row]} onLayout={({ nativeEvent: { layout } }) => {
+    <View style={[styles.root, (split?.across ?? shortLandscape) && styles.row]} onLayout={({ nativeEvent: { layout } }) => {
       setSize(old => old.width === layout.width && old.height === layout.height ? old : layout);
     }}>
       {!paused && <KeepScreenOn />}

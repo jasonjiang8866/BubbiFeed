@@ -246,7 +246,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
 
   const bedside = useBedsideTimer(timerReady && activeTab === 'breast' && breastMode === 'timer' ? session?.id : undefined);
   if (bedside.visible && session) {
-    return <BedsideTimer babyName={activeBaby.name} session={session} leftSeconds={leftSeconds} rightSeconds={rightSeconds}
+    return <BedsideTimer partial={bedside.partial} babyName={activeBaby.name} session={session} leftSeconds={leftSeconds} rightSeconds={rightSeconds}
       onChange={changeTimer} onFinish={handleSaveFeed} onBack={bedside.close} />;
   }
 

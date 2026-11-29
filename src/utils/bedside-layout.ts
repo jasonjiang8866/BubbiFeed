@@ -6,6 +6,9 @@ export function bedsideSplit(fold: Rect | undefined, width: number, height: numb
   const start = across ? fold.x : fold.y;
   const gap = across ? fold.width : fold.height;
   const available = across ? width : height;
-  if (start <= 0 || start + gap >= available) return null;
+  // During rotation a previously measured fold may clip one pane to a sliver.
+  // Each pane needs room for at least a pair of touch targets.
+  const minimumPane = 100;
+  if (start < minimumPane || available - start - gap < minimumPane) return null;
   return { across, start, gap };
 }

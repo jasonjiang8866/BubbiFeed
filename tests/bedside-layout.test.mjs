@@ -11,6 +11,7 @@ test('divides the measured safe area at the fold in either orientation', () => {
 
 test('a compact or partially resized window without an interior division stacks the controls', () => {
   assert.equal(bedsideSplit(undefined, 450, 600), null);
+  assert.equal(bedsideSplit({ x: 0, y: 403, width: 594, height: 0 }, 594, 432), null);
   assert.equal(bedsideSplit({ x: 600, y: 0, width: 10, height: 800 }, 450, 600), null);
   assert.equal(bedsideSplit({ x: 0, y: -3, width: 720, height: 4 }, 720, 650), null);
 });
