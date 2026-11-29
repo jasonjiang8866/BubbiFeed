@@ -18,10 +18,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToast } from '@/components/toast';
 import { FEED_TYPE_COLOR, FEED_TYPE_ICON } from '@/constants/feed-icons';
-import { BottomTabInset, Colors, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatNursingTime, useDisplayClock } from '@/hooks/use-display-clock';
 import { NursingSession, nursingDurations, ActiveBabyChangedError, AppSettings, BabyProfile, FeedingLog, localCalendarDate, newLogId, StorageService } from '@/utils/storage';
-import { useColorScheme } from 'react-native';
 
 function formatTimeSince(timestamp: string, now: number) {
   const minutes = Math.floor((now - Date.parse(timestamp)) / 60000);
@@ -35,8 +34,7 @@ export default function HomeScreen() {
   const { fontScale } = useWindowDimensions();
   const [compactHeight, setCompactHeight] = useState(false);
   const panelBasis = compactHeight ? '100%' : 296 * Math.max(1, fontScale);
-  const scheme = useColorScheme() ?? 'light';
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
 
   const confettiRef = useRef<ConfettiRef>(null);
   const savingFeed = useRef(false);

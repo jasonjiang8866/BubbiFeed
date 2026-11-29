@@ -33,10 +33,12 @@ def panels(driver, expanded):
 
 def verify(device):
     driver = device.driver
+    device.checkpoint("fold to the outer display")
     pose("fold")
     device.find("Little Sweetheart", prefix=True)
     closed = panels(driver, False)
     device.screen("duo-closed")
+    device.checkpoint("unfold to the inner display")
     pose("unfold")
     opened = panels(driver, True)
     device.screen("duo-open")
@@ -44,8 +46,11 @@ def verify(device):
     device.press("BOTTLE")
     device.press("90 ml", scroll=True)
     note = "Duo fold test"
-    field = driver.find_element(AppiumBy.CLASS_NAME, "XCUIElementTypeTextView")
+    device.checkpoint("enter a note on the inner display")
+    field = device.find("Feeding notes", scroll=True)
+    field.click()
     field.send_keys(note)
+    device.checkpoint("fold the open draft")
     pose("fold")
     device.find(note, scroll=True)
     device.screen("duo-folded-draft")
@@ -54,6 +59,9 @@ def verify(device):
     device.press("Care handoff", scroll=True)
     device.find("1 bottle · 90 ml")
     device.screen("duo-saved-once")
+    device.press("Close handoff", scroll=True, direction="down")
+    device.tab("History")
+    device.find(f'"{note}"', scroll=True)
     device.results.append(f"Closed panels {closed}; open panels {opened}. Draft saved once after folding.")
 
 

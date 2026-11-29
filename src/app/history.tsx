@@ -7,6 +7,7 @@ import {
   StyleSheet,
   View
 } from 'react-native';
+import { useTheme } from '@/hooks/use-theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottleEditor } from '@/components/bottle-editor';
@@ -15,14 +16,12 @@ import AppIcon from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { FEED_TYPE_ICON, FOOD_EMPTY_ICON } from '@/constants/feed-icons';
-import { BottomTabInset, Colors, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { AppSettings, BabyProfile, FeedingLog, StorageService } from '@/utils/storage';
-import { useColorScheme } from 'react-native';
 
 export default function HistoryScreen() {
   const { show } = useToast();
-  const scheme = useColorScheme() ?? 'light';
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
 
   const [logs, setLogs] = useState<FeedingLog[]>([]);
   const [activeBaby, setActiveBaby] = useState<BabyProfile | null>(null);

@@ -1,13 +1,14 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useTheme } from '@/hooks/use-theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppIcon } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToast } from '@/components/toast';
-import { BottomTabInset, Colors, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { useDisplayClock } from '@/hooks/use-display-clock';
 import { StorageService, type AppSettings, type FeedingLog } from '@/utils/storage';
 import { summarizeFeedingWeek } from '@/utils/weekly-insights';
@@ -25,8 +26,7 @@ function formatInterval(ms: number) {
 
 export default function InsightsScreen() {
   const { show } = useToast();
-  const scheme = useColorScheme() ?? 'light';
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
   const [snapshot, setSnapshot] = useState<InsightsSnapshot | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const now = useDisplayClock(60000);

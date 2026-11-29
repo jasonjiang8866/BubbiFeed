@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import {
   TabList,
   TabListProps,
@@ -7,14 +8,15 @@ import {
   TabTriggerSlotProps,
 } from 'expo-router/ui';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, StyleSheet, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { useTheme } from '@/hooks/use-theme';
 import AppIcon, { type AppIconName } from './app-icon';
 import { ExternalLink } from './external-link';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
-import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
 
 export default function AppTabs() {
   const { width } = useWindowDimensions();
@@ -52,15 +54,14 @@ export default function AppTabs() {
   );
 }
 
-interface CustomTabButtonProps extends TabTriggerSlotProps {
+interface CustomTabButtonProps extends Omit<TabTriggerSlotProps, 'ref'>, Pick<ComponentProps<typeof Pressable>, 'ref'> {
   label: string;
   icon: AppIconName;
   isMobile: boolean;
 }
 
 export function TabButton({ label, icon, isMobile, isFocused, ...props }: CustomTabButtonProps) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
   const iconColor = isFocused ? colors.text : colors.textSecondary;
   return (
     <Pressable
@@ -101,8 +102,7 @@ interface CustomTabListProps extends TabListProps {
 }
 
 export function CustomTabList({ children, isMobile, ...props }: CustomTabListProps) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
 
   return (
     <View
