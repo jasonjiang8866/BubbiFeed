@@ -20,6 +20,7 @@ import { useToast } from '@/components/toast';
 import { FEED_TYPE_COLOR, FEED_TYPE_ICON } from '@/constants/feed-icons';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatNursingTime, useDisplayClock } from '@/hooks/use-display-clock';
+import { useTheme } from '@/hooks/use-theme';
 import { NursingSession, nursingDurations, ActiveBabyChangedError, AppSettings, BabyProfile, FeedingLog, localCalendarDate, newLogId, StorageService } from '@/utils/storage';
 
 function formatTimeSince(timestamp: string, now: number) {
