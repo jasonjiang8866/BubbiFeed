@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   build:
-    if: github.event.created && github.run_attempt == '1'
+    if: github.run_attempt == '1'
     runs-on: xcode-27
     timeout-minutes: 40
     env:
@@ -33,7 +33,7 @@ jobs:
       - name: Compile for the iOS simulator
         run: |
           set -euo pipefail
-          xcodebuild -workspace ios/BubbiFeed.xcworkspace -scheme BubbiFeed -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/products" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { rg -m 20 -i 'error:|fatal error|the following build commands failed' "$RUNNER_TEMP/build.log"; exit 1; }
+          xcodebuild -workspace ios/BubbiFeed.xcworkspace -scheme BubbiFeed -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/products" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -im 30 -E 'error:|fatal error|the following build commands failed|command .* failed' "$RUNNER_TEMP/build.log" || tail -45 "$RUNNER_TEMP/build.log"; exit 1; }
           mkdir -p "$RUNNER_TEMP/archive/Payload"
           cp -R "$RUNNER_TEMP/products/Build/Products/Release-iphonesimulator/BubbiFeed.app" "$RUNNER_TEMP/archive/Payload/"
           cd "$RUNNER_TEMP/archive"
