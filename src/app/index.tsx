@@ -32,8 +32,9 @@ function formatTimeSince(timestamp: string, now: number) {
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { height, fontScale } = useWindowDimensions();
-  const panelBasis = height < 500 ? '100%' : 296 * Math.max(1, fontScale);
+  const { fontScale } = useWindowDimensions();
+  const [compactHeight, setCompactHeight] = useState(false);
+  const panelBasis = compactHeight ? '100%' : 296 * Math.max(1, fontScale);
   const scheme = useColorScheme() ?? 'light';
   const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
 
@@ -181,7 +182,10 @@ export default function HomeScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView
+        style={styles.safeArea}
+        onLayout={({ nativeEvent }) => setCompactHeight(nativeEvent.layout.height < 500)}
+      >
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           
           {/* Dashboard Switcher Header */}

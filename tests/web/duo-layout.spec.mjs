@@ -12,8 +12,10 @@ test('resizing Home and an open bottle draft preserves the layout, baby and sing
     if (b.y >= a.y + a.height - 1) return 'stacked';
     return 'overlap';
   };
-  await page.setViewportSize(closed);
+  await page.setViewportSize({width: 852, height: 393});
   await page.goto('/');
+  await expect.poll(bounds).toBe('stacked');
+  await page.setViewportSize(closed);
   await expect.poll(bounds).toBe('stacked');
   await page.setViewportSize(open);
   await expect.poll(bounds).toBe('columns');
