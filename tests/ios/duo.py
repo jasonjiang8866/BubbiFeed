@@ -58,9 +58,16 @@ def press(text, *, scroll=False):
 
 
 def wait_for_nodes(predicate, description):
-    deadline = time.monotonic() + 12
+    deadline = time.monotonic() + 30
     while True:
-        nodes = snapshot("--raw")
+        try:
+            nodes = snapshot("--raw")
+        except (AssertionError, subprocess.TimeoutExpired):
+            # UIKit can be briefly unavailable while Duo replaces the active display.
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.5)
+            continue
         if predicate(nodes):
             return nodes
         if time.monotonic() >= deadline:
@@ -72,10 +79,10 @@ def has_label(nodes, label):
     return any(label in (node.get("label") or "") for node in nodes)
 
 
-def press_tab(label):
-    # The Duo's native tab rail can overlap the ordinary page in the AX tree.
-    # Tap its system button using the frame returned for the current display.
-    nodes = snapshot("--raw")
+def press_button(label):
+    # A scroll container can inherit its first child's label. Target the actual button.
+    nodes = wait_for_nodes(lambda ns: any(n.get("type") == "Button" and n.get("label") == label for n in ns),
+                           f"Missing button: {label}")
     rect = next(node["rect"] for node in nodes
                 if node.get("type") == "Button" and node.get("label") == label)
     agent("press", str(round(rect["x"] + rect["width"] / 2)),
@@ -131,7 +138,7 @@ def verify():
     wait_for_nodes(lambda nodes: has_label(nodes, "1 bottle · 90 ml"), "Expected exactly one 90 ml bottle")
     screen("duo-saved-once")
     press("Close handoff")
-    press_tab("History")
+    press_button("History")
     wait_for_nodes(lambda nodes: has_label(nodes, note) and has_label(nodes, "Edit bottle 90 ml"),
                    "Saved bottle or its original note missing from History")
     screen("duo-history")
@@ -158,7 +165,7 @@ def history_duration(seconds):
 def verify_bedside():
     pose("fold")
     agent("open", BUNDLE, "--platform", "ios")
-    press_tab("Log Feed")
+    press_button("Log Feed")
     press("Start left timer", scroll=True)
     pose("half")
     nodes = wait_for_nodes(lambda n: has_label(n, "Switch to right") and panel_axis(n),
@@ -171,27 +178,28 @@ def verify_bedside():
     wait_for_nodes(lambda n: panel_axis(n) is not None and panel_axis(n) != first_axis,
                    "Timer panels did not rotate around the fold")
     screen("bedside-rotated")
-    press("Switch to right")
+    press_button("Switch to right")
     wait_for_nodes(lambda n: has_label(n, "Switch to left") and has_label(n, "Pause timer"),
                    "Switch did not start the right side")
     pose("fold")
-    press("Pause timer")
+    press_button("Pause timer")
     nodes = wait_for_nodes(lambda n: has_label(n, "Resume right"), "Right timer did not pause")
     labels = {n.get("label") or "" for n in nodes}
 
-    def seconds(pattern):
-        match = next((m for label in labels if (m := re.fullmatch(pattern, label))), None)
+    def seconds(pattern, candidates):
+        match = next((m for label in candidates if (m := re.fullmatch(pattern, label))), None)
         assert match, f"Missing duration matching {pattern}"
         return int(match[1]) * 60 + int(match[2])
 
-    right = seconds(r"(\d+):(\d{2})")
-    left = seconds(r"Total (\d+):(\d{2})") - right
+    elapsed = [n.get("label") or "" for n in nodes if n.get("identifier") == "bedside-elapsed"]
+    right = seconds(r"(\d+):(\d{2})", elapsed)
+    left = seconds(r"Total (\d+):(\d{2})", labels) - right
     assert left > 0 and right > 0, (left, right)
     screen("bedside-folded")
-    press("Finish and save")
+    press_button("Finish and save")
     wait_for_nodes(lambda n: has_label(n, "Start left timer"), "Timer did not finish")
     agent("open", BUNDLE, "--platform", "ios", "--relaunch")
-    press_tab("History")
+    press_button("History")
     nodes = wait_for_nodes(lambda n: has_label(n, "L: " + history_duration(left))
                            and has_label(n, "R: " + history_duration(right)),
                            f"Expected saved nursing times {left}s left and {right}s right")
