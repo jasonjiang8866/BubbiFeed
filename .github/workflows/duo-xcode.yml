@@ -1,0 +1,45 @@
+name: Compile BubbiFeed for iPhone Duo
+on:
+  push:
+    branches: [qa/duo-xcode-1156705]
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event.created && github.run_attempt == '1'
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      EXPO_NO_TELEMETRY: '1'
+      CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 11567053b8059c9d637f7ce8906134ae52d827a7
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check the compiler
+        run: xcodebuild -version
+      - name: Install dependencies
+        run: npm install --no-package-lock --no-audit --no-fund
+      - name: Generate the iOS workspace
+        run: |
+          npx --no-install expo prebuild --platform ios --no-install
+          cd ios
+          pod install
+      - name: Compile for the iOS simulator
+        run: |
+          set -euo pipefail
+          xcodebuild -workspace ios/BubbiFeed.xcworkspace -scheme BubbiFeed -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/products" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { rg -m 20 -i 'error:|fatal error|the following build commands failed' "$RUNNER_TEMP/build.log"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/archive/Payload"
+          cp -R "$RUNNER_TEMP/products/Build/Products/Release-iphonesimulator/BubbiFeed.app" "$RUNNER_TEMP/archive/Payload/"
+          cd "$RUNNER_TEMP/archive"
+          ditto -c -k --keepParent Payload "$RUNNER_TEMP/duo-simulator.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: duo-simulator-build
+          path: ${{ runner.temp }}/duo-simulator.ipa
+          retention-days: 2
