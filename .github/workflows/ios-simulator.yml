@@ -10,7 +10,7 @@ concurrency:
 
 jobs:
   acceptance:
-    if: github.event.created && github.run_attempt == '1'
+    if: github.run_attempt == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -22,7 +22,7 @@ jobs:
       - name: Check out the acceptance tools
         uses: actions/checkout@v4
         with:
-          ref: 807f6e22b86a5579488569b42d88a4712ef69deb
+          ref: c4c084a438214602eb241d2eca1593c0f9ad734f
           path: qa
           persist-credentials: false
       - name: Check out the app at the selected commit
