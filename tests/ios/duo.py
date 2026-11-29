@@ -79,18 +79,14 @@ def has_label(nodes, label):
     return any(label in (node.get("label") or "") for node in nodes)
 
 
-def press_button(label, *, screen_relative=False):
+def press_button(label):
     # A scroll container can inherit its first child's label. Target the actual button.
     nodes = wait_for_nodes(lambda ns: any(n.get("type") == "Button" and n.get("label") == label for n in ns),
                            f"Missing button: {label}")
     rect = next(node["rect"] for node in nodes
                 if node.get("type") == "Button" and node.get("label") == label)
     x, y = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
-    if screen_relative:
-        screen_rect = next(n["rect"] for n in nodes if n["type"] == "Application" and n.get("label") == "BubbiFeed")
-        control("tap", str(x / screen_rect["width"]), str(y / screen_rect["height"]))
-    else:
-        agent("press", str(round(x)), str(round(y)))
+    agent("press", str(round(x)), str(round(y)))
 
 
 def check_panels(expanded):
@@ -188,11 +184,33 @@ def verify_bedside():
     pose("fold")
     def controls_fit(nodes):
         frame = next((n["rect"] for n in nodes if n.get("identifier") == "bedside-controls"), None)
-        return frame and frame["width"] >= 180 and frame["height"] >= 180
+        if not frame or min(frame["width"], frame["height"]) < 180:
+            return False
+        labels = {"Switch to left", "Pause timer", "Finish and save"}
+        buttons = [n["rect"] for n in nodes if n.get("type") == "Button" and n.get("label") in labels]
+        return len(buttons) == len(labels) and all(
+            min(b["width"], b["height"]) >= 44 and b["x"] >= frame["x"] and b["y"] >= frame["y"]
+            and b["x"] + b["width"] <= frame["x"] + frame["width"] + 1
+            and b["y"] + b["height"] <= frame["y"] + frame["height"] + 1 for b in buttons)
 
     wait_for_nodes(controls_fit, "Buttons squeezed on the folded outer display")
     screen("bedside-outer-landscape")
-    press_button("Pause timer", screen_relative=True)
+    # On Duo the inner and outer panels have different natural orientations.
+    # Read the lit application's dimensions before exercising the upright outer controls.
+    def outer_upright(nodes):
+        return any(n.get("type") == "Application" and n.get("label") == "BubbiFeed"
+                   and n["rect"]["height"] > n["rect"]["width"] for n in nodes)
+
+    for orientation in ("portrait", "landscape_left"):
+        control("rotate", orientation)
+        try:
+            wait_for_nodes(outer_upright, "Outer screen still landscape")
+            break
+        except AssertionError as error:
+            if orientation == "landscape_left" or str(error) != "Outer screen still landscape":
+                raise
+    wait_for_nodes(lambda n: controls_fit(n) and has_label(n, "Right side"), "Outer timer did not settle")
+    press_button("Pause timer")
     nodes = wait_for_nodes(lambda n: has_label(n, "Resume right"), "Right timer did not pause")
     labels = {n.get("label") or "" for n in nodes}
 
@@ -206,7 +224,7 @@ def verify_bedside():
     left = seconds(r"Total (\d+):(\d{2})", labels) - right
     assert left > 0 and right > 0, (left, right)
     screen("bedside-folded")
-    press_button("Finish and save", screen_relative=True)
+    press_button("Finish and save")
     wait_for_nodes(lambda n: has_label(n, "Start left timer"), "Timer did not finish")
     agent("open", BUNDLE, "--platform", "ios", "--relaunch")
     press_button("History")
