@@ -314,6 +314,7 @@ export default function HistoryScreen() {
       {/* Custom themed baby dialog popups */}
       <Modal
         visible={deleteLogId !== null}
+        supportedOrientations={['portrait', 'landscape']}
         transparent={true}
         animationType="fade"
         onRequestClose={() => setDeleteLogId(null)}

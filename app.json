@@ -8,7 +8,14 @@
     "scheme": "feedmybaby",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.nfusia.feedmybaby"
+      "bundleIdentifier": "com.nfusia.feedmybaby",
+      "infoPlist": {
+        "UISupportedInterfaceOrientations": [
+          "UIInterfaceOrientationPortrait",
+          "UIInterfaceOrientationLandscapeLeft",
+          "UIInterfaceOrientationLandscapeRight"
+        ]
+      }
     },
     "android": {
       "adaptiveIcon": {

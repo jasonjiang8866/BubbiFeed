@@ -5,6 +5,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,6 +32,8 @@ function formatTimeSince(timestamp: string, now: number) {
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { height, fontScale } = useWindowDimensions();
+  const panelBasis = height < 500 ? '100%' : 296 * Math.max(1, fontScale);
   const scheme = useColorScheme() ?? 'light';
   const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
 
@@ -265,160 +268,165 @@ export default function HomeScreen() {
             </Pressable>
           )}
 
-          {/* Time Since Last Feeding (Big Dial Card) */}
-          <ThemedView type="backgroundElement" style={styles.mainDialCard}>
-            <ThemedText type="smallBold" style={{ color: colors.textSecondary, textTransform: 'uppercase' }}>
-              Time Since Last Feed
-            </ThemedText>
-            <ThemedText style={[styles.dialCounter, { color: colors.primary }]}>{timeSinceLastFeed}</ThemedText>
-            {lastFeedObj && (
-              <View style={styles.lastFeedSubDetails}>
-                <AppIcon
-                  name={FEED_TYPE_ICON[lastFeedObj.type]}
-                  size={14}
-                  color={colors[FEED_TYPE_COLOR[lastFeedObj.type]]}
-                />
-                <ThemedText type="small" style={{ color: colors.textSecondary }}>
-                  Last Session: {lastFeedObj.type.toUpperCase()} at {new Date(lastFeedObj.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+          <View style={styles.panels}>
+            <View testID="feeding-overview" style={[styles.panel, { flexBasis: panelBasis }]}>
+              {/* Time Since Last Feeding (Big Dial Card) */}
+              <ThemedView type="backgroundElement" style={styles.mainDialCard}>
+                <ThemedText type="smallBold" style={{ color: colors.textSecondary, textTransform: 'uppercase' }}>
+                  Time Since Last Feed
                 </ThemedText>
-              </View>
-            )}
-          </ThemedView>
+                <ThemedText style={[styles.dialCounter, { color: colors.primary }]}>{timeSinceLastFeed}</ThemedText>
+                {lastFeedObj && (
+                  <View style={styles.lastFeedSubDetails}>
+                    <AppIcon
+                      name={FEED_TYPE_ICON[lastFeedObj.type]}
+                      size={14}
+                      color={colors[FEED_TYPE_COLOR[lastFeedObj.type]]}
+                    />
+                    <ThemedText type="small" style={{ color: colors.textSecondary }}>
+                      Last Session: {lastFeedObj.type.toUpperCase()} at {new Date(lastFeedObj.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                    </ThemedText>
+                  </View>
+                )}
+              </ThemedView>
 
-          {/* Today's Daily Totals Card */}
-          <ThemedView type="backgroundElement" style={styles.totalsCard}>
-            <ThemedText type="subtitle" style={styles.cardTitle}>Today's Nursing Scorecard</ThemedText>
-            <View style={styles.totalsGrid}>
-              <View style={styles.totalItem}>
-                <AppIcon name="baby" size={22} color={colors.breast} />
-                <ThemedText type="bold">{todayNursingMins}m</ThemedText>
-                <ThemedText type="small" style={{ color: colors.textSecondary }}>Nursing</ThemedText>
-              </View>
-              <View style={styles.totalItem}>
-                <AppIcon name="milk" size={22} color={colors.bottle} />
-                <ThemedText type="bold">{getVolumeDisplay(todayBottleMl)}</ThemedText>
-                <ThemedText type="small" style={{ color: colors.textSecondary }}>Bottle</ThemedText>
-              </View>
-              <View style={styles.totalItem}>
-                <AppIcon name="apple" size={22} color={colors.solid} />
-                <ThemedText type="bold">{todaySolidsCount}</ThemedText>
-                <ThemedText type="small" style={{ color: colors.textSecondary }}>Solids</ThemedText>
-              </View>
+              {/* Today's Daily Totals Card */}
+              <ThemedView type="backgroundElement" style={styles.totalsCard}>
+                <ThemedText type="subtitle" style={styles.cardTitle}>Today's Nursing Scorecard</ThemedText>
+                <View style={styles.totalsGrid}>
+                  <View style={styles.totalItem}>
+                    <AppIcon name="baby" size={22} color={colors.breast} />
+                    <ThemedText type="bold">{todayNursingMins}m</ThemedText>
+                    <ThemedText type="small" style={{ color: colors.textSecondary }}>Nursing</ThemedText>
+                  </View>
+                  <View style={styles.totalItem}>
+                    <AppIcon name="milk" size={22} color={colors.bottle} />
+                    <ThemedText type="bold">{getVolumeDisplay(todayBottleMl)}</ThemedText>
+                    <ThemedText type="small" style={{ color: colors.textSecondary }}>Bottle</ThemedText>
+                  </View>
+                  <View style={styles.totalItem}>
+                    <AppIcon name="apple" size={22} color={colors.solid} />
+                    <ThemedText type="bold">{todaySolidsCount}</ThemedText>
+                    <ThemedText type="small" style={{ color: colors.textSecondary }}>Solids</ThemedText>
+                  </View>
+                </View>
+                {activeBaby && (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Care handoff" onPress={openHandoff}
+                    style={[styles.handoffButton, { borderTopColor: colors.cardBorder }]}>
+                    <ThemedText type="smallBold">Care handoff</ThemedText>
+                    <AppIcon name="chevronRight" size={18} color={colors.text} />
+                  </Pressable>
+                )}
+              </ThemedView>
             </View>
-            {activeBaby && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Care handoff" onPress={openHandoff}
-                style={[styles.handoffButton, { borderTopColor: colors.cardBorder }]}>
-                <ThemedText type="smallBold">Care handoff</ThemedText>
-                <AppIcon name="chevronRight" size={18} color={colors.text} />
-              </Pressable>
-            )}
-          </ThemedView>
+            <View testID="feeding-actions" style={[styles.panel, { flexBasis: panelBasis }]}>
+              {/* 3 AM Fast Bottle Logger */}
+              <ThemedView type="backgroundElement" style={styles.presetsCard}>
+                <View style={styles.presetTitleRow}>
+                  <AppIcon name="zap" size={14} color={colors.primary} />
+                  <ThemedText type="smallBold">3 AM Speedy Presets</ThemedText>
+                </View>
+                <ThemedText type="small" style={{ color: colors.textSecondary, marginTop: -Spacing.one }}>
+                  Instantly log a default formula bottle with one-tap
+                </ThemedText>
+                <View style={styles.presetButtonsRow}>
+                  <Pressable
+                    onPress={() => handleSpeedyBottleLog(90)}
+                    style={({ pressed }) => [
+                      styles.presetBtn,
+                      { backgroundColor: colors.bottle, transform: [{ scale: pressed ? 0.94 : 1 }] },
+                    ]}
+                  >
+                    <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>{getVolumeDisplay(90)}</ThemedText>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => handleSpeedyBottleLog(120)}
+                    style={({ pressed }) => [
+                      styles.presetBtn,
+                      { backgroundColor: colors.bottle, transform: [{ scale: pressed ? 0.94 : 1 }] },
+                    ]}
+                  >
+                    <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>{getVolumeDisplay(120)}</ThemedText>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => handleSpeedyBottleLog(150)}
+                    style={({ pressed }) => [
+                      styles.presetBtn,
+                      { backgroundColor: colors.bottle, transform: [{ scale: pressed ? 0.94 : 1 }] },
+                    ]}
+                  >
+                    <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>{getVolumeDisplay(150)}</ThemedText>
+                  </Pressable>
+                </View>
+              </ThemedView>
 
-          {/* 3 AM Fast Bottle Logger */}
-          <ThemedView type="backgroundElement" style={styles.presetsCard}>
-            <View style={styles.presetTitleRow}>
-              <AppIcon name="zap" size={14} color={colors.primary} />
-              <ThemedText type="smallBold">3 AM Speedy Presets</ThemedText>
-            </View>
-            <ThemedText type="small" style={{ color: colors.textSecondary, marginTop: -Spacing.one }}>
-              Instantly log a default formula bottle with one-tap
-            </ThemedText>
-            <View style={styles.presetButtonsRow}>
-              <Pressable
-                onPress={() => handleSpeedyBottleLog(90)}
-                style={({ pressed }) => [
-                  styles.presetBtn,
-                  { backgroundColor: colors.bottle, transform: [{ scale: pressed ? 0.94 : 1 }] },
-                ]}
-              >
-                <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>{getVolumeDisplay(90)}</ThemedText>
-              </Pressable>
-              <Pressable
-                onPress={() => handleSpeedyBottleLog(120)}
-                style={({ pressed }) => [
-                  styles.presetBtn,
-                  { backgroundColor: colors.bottle, transform: [{ scale: pressed ? 0.94 : 1 }] },
-                ]}
-              >
-                <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>{getVolumeDisplay(120)}</ThemedText>
-              </Pressable>
-              <Pressable
-                onPress={() => handleSpeedyBottleLog(150)}
-                style={({ pressed }) => [
-                  styles.presetBtn,
-                  { backgroundColor: colors.bottle, transform: [{ scale: pressed ? 0.94 : 1 }] },
-                ]}
-              >
-                <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>{getVolumeDisplay(150)}</ThemedText>
-              </Pressable>
-            </View>
-          </ThemedView>
+              {/* Quick Action Navigator Shortcuts */}
+              <View style={styles.shortcutRow}>
+                <Pressable
+                  onPress={() => router.push('/logger')}
+                  style={({ pressed }) => [
+                    styles.shortcutCard,
+                    { backgroundColor: colors.primary + '20', transform: [{ scale: pressed ? 0.95 : 1 }] },
+                  ]}
+                >
+                  <AppIcon name="penLine" size={22} color={colors.primary} />
+                  <ThemedText type="smallBold" style={{ color: colors.primary }}>Log Manual Feed</ThemedText>
+                </Pressable>
+                <Pressable
+                  onPress={() => router.push('/history')}
+                  style={({ pressed }) => [
+                    styles.shortcutCard,
+                    { backgroundColor: colors.bottle + '20', transform: [{ scale: pressed ? 0.95 : 1 }] },
+                  ]}
+                >
+                  <AppIcon name="history" size={20} color={colors.bottle} />
+                  <ThemedText type="smallBold" style={{ color: colors.bottle }}>View Ledger</ThemedText>
+                </Pressable>
+              </View>
 
-          {/* Quick Action Navigator Shortcuts */}
-          <View style={styles.shortcutRow}>
-            <Pressable
-              onPress={() => router.push('/logger')}
-              style={({ pressed }) => [
-                styles.shortcutCard,
-                { backgroundColor: colors.primary + '20', transform: [{ scale: pressed ? 0.95 : 1 }] },
-              ]}
-            >
-              <AppIcon name="penLine" size={22} color={colors.primary} />
-              <ThemedText type="smallBold" style={{ color: colors.primary }}>Log Manual Feed</ThemedText>
-            </Pressable>
-            <Pressable
-              onPress={() => router.push('/history')}
-              style={({ pressed }) => [
-                styles.shortcutCard,
-                { backgroundColor: colors.bottle + '20', transform: [{ scale: pressed ? 0.95 : 1 }] },
-              ]}
-            >
-              <AppIcon name="history" size={20} color={colors.bottle} />
-              <ThemedText type="smallBold" style={{ color: colors.bottle }}>View Ledger</ThemedText>
-            </Pressable>
+              {/* Recent Activity List */}
+              <ThemedView type="backgroundElement" style={styles.totalsCard}>
+                <ThemedText type="subtitle" style={styles.cardTitle}>Recent Activity</ThemedText>
+
+                {logs.length === 0 ? (
+                  <ThemedText type="small" style={{ color: colors.textSecondary, textAlign: 'center', padding: Spacing.two }}>
+                    No feeding events logged. Tap 'Log Manual Feed' to get started!
+                  </ThemedText>
+                ) : (
+                  <View style={styles.recentList}>
+                    {logs.slice(0, 3).map((log) => {
+                      const labelColor = colors[FEED_TYPE_COLOR[log.type]];
+
+                      return (
+                        <View key={log.id} style={styles.recentItem}>
+                          <View style={[styles.recentIconBadge, { backgroundColor: labelColor + '20' }]}>
+                            <AppIcon name={FEED_TYPE_ICON[log.type]} size={16} color={labelColor} />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <ThemedText type="bold" style={{ textTransform: 'capitalize' }}>
+                              {log.type} Feeding
+                            </ThemedText>
+                            <ThemedText type="small" style={{ color: colors.textSecondary }}>
+                              {new Date(log.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} - {log.notes || 'No notes'}
+                            </ThemedText>
+                          </View>
+                          <View style={styles.recentDetailsBadge}>
+                            <ThemedText type="smallBold" style={{ color: labelColor }}>
+                              {log.type === 'bottle'
+                                ? getVolumeDisplay(log.details.bottle?.amount || 0)
+                                : log.type === 'breast'
+                                ? `${Math.round(((log.details.breast?.leftDuration || 0) + (log.details.breast?.rightDuration || 0)) / 60)}m`
+                                : 'Solid'}
+                            </ThemedText>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+              </ThemedView>
+            </View>
           </View>
-
-          {/* Recent Activity List */}
-          <ThemedView type="backgroundElement" style={styles.totalsCard}>
-            <ThemedText type="subtitle" style={styles.cardTitle}>Recent Activity</ThemedText>
-            
-            {logs.length === 0 ? (
-              <ThemedText type="small" style={{ color: colors.textSecondary, textAlign: 'center', padding: Spacing.two }}>
-                No feeding events logged. Tap 'Log Manual Feed' to get started!
-              </ThemedText>
-            ) : (
-              <View style={styles.recentList}>
-                {logs.slice(0, 3).map((log) => {
-                  const labelColor = colors[FEED_TYPE_COLOR[log.type]];
-
-                  return (
-                    <View key={log.id} style={styles.recentItem}>
-                      <View style={[styles.recentIconBadge, { backgroundColor: labelColor + '20' }]}>
-                        <AppIcon name={FEED_TYPE_ICON[log.type]} size={16} color={labelColor} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <ThemedText type="bold" style={{ textTransform: 'capitalize' }}>
-                          {log.type} Feeding
-                        </ThemedText>
-                        <ThemedText type="small" style={{ color: colors.textSecondary }}>
-                          {new Date(log.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} - {log.notes || 'No notes'}
-                        </ThemedText>
-                      </View>
-                      <View style={styles.recentDetailsBadge}>
-                        <ThemedText type="smallBold" style={{ color: labelColor }}>
-                          {log.type === 'bottle'
-                            ? getVolumeDisplay(log.details.bottle?.amount || 0)
-                            : log.type === 'breast'
-                            ? `${Math.round(((log.details.breast?.leftDuration || 0) + (log.details.breast?.rightDuration || 0)) / 60)}m`
-                            : 'Solid'}
-                        </ThemedText>
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-          </ThemedView>
 
         </ScrollView>
       </SafeAreaView>
@@ -443,6 +451,19 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     width: '100%',
   },
+  panels: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: Spacing.four,
+  },
+  panel: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: '100%',
+    gap: Spacing.four,
+  },
   header: {
     marginVertical: Spacing.three,
     gap: Spacing.two,
@@ -464,6 +485,7 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
   siblingRow: {
+    flexWrap: 'wrap',
     flexDirection: 'row',
     gap: Spacing.two,
     marginTop: Spacing.two,

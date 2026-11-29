@@ -19,6 +19,13 @@
     },
     "production": {
       "autoIncrement": true
+    },
+    "duo-preview": {
+      "extends": "preview",
+      "ios": {
+        "simulator": true,
+        "image": "macos-tahoe-26.6-xcode-27.1"
+      }
     }
   },
   "submit": {

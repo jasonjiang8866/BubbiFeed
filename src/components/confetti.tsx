@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useState } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   interpolate,
   runOnJS,
@@ -7,8 +7,6 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 // Premium nursery pastel colors
 const CONFETTI_COLORS = [
@@ -147,7 +145,7 @@ export default Confetti;
 const styles = StyleSheet.create({
   particle: {
     position: 'absolute',
-    left: SCREEN_WIDTH / 2,
-    top: SCREEN_HEIGHT / 2, // bursts from viewport center
+    left: '50%',
+    top: '50%',
   },
 });
