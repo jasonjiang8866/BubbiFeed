@@ -196,7 +196,7 @@ export default function HistoryScreen() {
                         : colors.solid;
 
                     return (
-                      <View key={log.id} style={styles.logWrapper}>
+                      <View key={log.id} testID={`history-feed-${log.id}`} style={styles.logWrapper}>
                         {/* Vertical Timeline Bar */}
                         <View style={styles.timelineColumn}>
                           <View style={[styles.timelineNode, { backgroundColor: themeColor }]} />

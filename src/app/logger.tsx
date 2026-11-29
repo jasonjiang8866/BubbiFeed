@@ -14,6 +14,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppIcon from '@/components/app-icon';
+import { BedsideTimer, useBedsideTimer } from '@/components/bedside-timer';
 import { FeedingTimeField } from '@/components/feeding-time-field';
 import { resolveFeedingTime, type FeedingTimeDraft } from '@/utils/feeding-time';
 import { Confetti, ConfettiRef } from '@/components/confetti';
@@ -242,6 +243,12 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
     }
     return `${ml} ml`;
   };
+
+  const bedside = useBedsideTimer(timerReady && activeTab === 'breast' && breastMode === 'timer' ? session?.id : undefined);
+  if (bedside.visible && session) {
+    return <BedsideTimer babyName={activeBaby.name} session={session} leftSeconds={leftSeconds} rightSeconds={rightSeconds}
+      onChange={changeTimer} onFinish={handleSaveFeed} onBack={bedside.close} />;
+  }
 
   const quickBottlePresets = [60, 90, 120, 150, 180, 240];
 
