@@ -40,13 +40,21 @@ def snapshot(*flags):
     return json.loads(agent("snapshot", *flags, "--json"))["data"]["nodes"]
 
 
+def reveal(selector):
+    # At the scroll boundary the controller can report no further movement even
+    # after scrolling the requested control on-screen. Validate the control itself.
+    with suppress(AssertionError):
+        agent("scroll", "down", "--until", selector, "--max-passes", "5")
+    agent("wait", selector, "4000")
+
+
 def press(text, *, scroll=False):
     print(f"Press {text}", flush=True)
     selector = f"label={json.dumps(text)}"
     if text in ("Home", "History"):
         selector = "role=button " + selector
     if scroll:
-        agent("scroll", "down", "--until", selector, "--max-passes", "5")
+        reveal(selector)
     agent("press", selector)
 
 
@@ -76,24 +84,27 @@ def verify():
     print("Find the bottle notes field", flush=True)
     note = "Duo fold test"
     # The empty iOS TextView joins its label and placeholder. Its editable role is stable.
-    agent("scroll", "bottom")
-    agent("fill", "editable=true", note)
+    field = 'label="Feeding notes Spit up slightly, very hungry, fell asleep..." editable=true'
+    with suppress(AssertionError):
+        agent("scroll", "bottom")
+    agent("wait", field, "4000")
+    agent("fill", field, note)
     pose("fold")
     fields = [n for n in snapshot("--raw") if n.get("type") == "TextView"]
     assert any(note in (n.get("value") or "") or note in (n.get("label") or "") for n in fields), "Folded note missing"
     screen("duo-folded-draft")
     with suppress(AssertionError):
         agent("keyboard", "dismiss")
-    agent("scroll", "bottom")
+    with suppress(AssertionError):
+        agent("scroll", "bottom")
     press("SAVE FEEDING SESSION")
+    press("History")
+    agent("wait", "text", f'"{note}"', "5000")
     press("Home")
     closed = check_panels(False)
     press("Care handoff", scroll=True)
     agent("wait", "text", "1 bottle · 90 ml", "5000")
     screen("duo-saved-once")
-    press("Close handoff")
-    press("History")
-    agent("wait", "text", f'"{note}"', "5000")
     return f"PASS. Closed panels: {closed}. Open panels: {opened}. One 90 ml bottle, original note in History."
 
 
