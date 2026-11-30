@@ -103,7 +103,7 @@ jobs:
             --name "BubbiFeed iOS $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --max-duration-minutes 7 \
             --max-idle-time-minutes 5 --non-interactive > "$RUNNER_TEMP/simulator-start.log" 2>&1
           test -s .env.eas-simulator
-          eas simulator:get --json | jq '{id,name,platform,status,deviceRunSessionUrl}'
+          eas simulator:get --json | jq '{id,name,platform,status}'
       - name: Verify folding on iPhone Duo
         if: inputs.device == 'iPhone Duo'
         env:
@@ -129,7 +129,7 @@ jobs:
           if [[ -n "$id" ]]; then
             eas simulator:stop --id "$id" --non-interactive --json | jq '{id,status}'
             mkdir -p "$RUNNER_TEMP/ios-evidence"
-            eas simulator:get --id "$id" --json | jq '{id,platform,status,startedAt,finishedAt,deviceRunSessionUrl}' \
+            eas simulator:get --id "$id" --json | jq '{id,platform,status,startedAt,finishedAt}' \
               | tee "$RUNNER_TEMP/ios-evidence/session.json"
           elif [[ -s .env.eas-simulator ]]; then
             eas simulator:stop --non-interactive --json | jq '{id,status}'

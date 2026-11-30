@@ -100,6 +100,16 @@ def check_panels(expanded):
     return [a, b]
 
 
+def handoff_layout(nodes, wide):
+    frames = {n.get("identifier"): n["rect"] for n in nodes if n.get("rect")}
+    recent, overview = frames.get("handoff-recent"), frames.get("handoff-overview")
+    if not recent or not overview:
+        return False
+    if wide:
+        return overview["x"] >= recent["x"] + recent["width"] - 2 and abs(overview["y"] - recent["y"]) < 3
+    return overview["y"] >= recent["y"] + recent["height"] - 2
+
+
 def verify():
     # The preview server can capture both displays even before the UI controller attaches.
     pose("fold")
@@ -135,14 +145,24 @@ def verify():
                    "Home did not load after relaunch")
     closed = check_panels(False)
     press("Care handoff", scroll=True)
-    wait_for_nodes(lambda nodes: has_label(nodes, "1 bottle · 90 ml"), "Expected exactly one 90 ml bottle")
+    nodes = wait_for_nodes(lambda ns: handoff_layout(ns, False) and has_label(ns, "1 bottle · 90 ml"),
+                           "Expected a compact handoff for one 90 ml bottle")
+    as_of = next(n["label"] for n in nodes if (n.get("label") or "").startswith("As of "))
     screen("duo-saved-once")
+    pose("unfold")
+    wait_for_nodes(lambda ns: handoff_layout(ns, True) and has_label(ns, as_of) and has_label(ns, "Bottle · 90 ml"),
+                   "Expanded handoff did not show both panes and the original snapshot")
+    screen("duo-handoff-open")
+    pose("fold")
+    wait_for_nodes(lambda ns: handoff_layout(ns, False) and has_label(ns, as_of) and has_label(ns, "1 bottle · 90 ml"),
+                   "Original handoff did not return to the compact outer display")
+    screen("duo-handoff-refolded")
     press("Close handoff")
     press_button("History")
     wait_for_nodes(lambda nodes: has_label(nodes, note) and has_label(nodes, "Edit bottle 90 ml"),
                    "Saved bottle or its original note missing from History")
     screen("duo-history")
-    return f"PASS. Closed panels: {closed}. Open panels: {opened}. One 90 ml bottle, original note in History."
+    return f"PASS. Closed panels: {closed}. Open panels: {opened}. Same 90 ml handoff through fold/unfold/refold; original note in History."
 
 
 def panel_axis(nodes):
