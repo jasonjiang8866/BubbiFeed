@@ -57,8 +57,8 @@ def press(text, *, scroll=False):
     agent("press", selector)
 
 
-def wait_for_nodes(predicate, description):
-    deadline = time.monotonic() + 30
+def wait_for_nodes(predicate, description, timeout=30):
+    deadline = time.monotonic() + timeout
     while True:
         try:
             nodes = snapshot("--raw")
@@ -85,8 +85,8 @@ def press_button(label):
                            f"Missing button: {label}")
     rect = next(node["rect"] for node in nodes
                 if node.get("type") == "Button" and node.get("label") == label)
-    agent("press", str(round(rect["x"] + rect["width"] / 2)),
-          str(round(rect["y"] + rect["height"] / 2)))
+    x, y = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
+    agent("press", str(round(x)), str(round(y)))
 
 
 def check_panels(expanded):
@@ -98,6 +98,16 @@ def check_panels(expanded):
     else:
         assert b["y"] >= a["y"] + a["height"] - 2, (a, b)
     return [a, b]
+
+
+def handoff_layout(nodes, wide):
+    frames = {n.get("identifier"): n["rect"] for n in nodes if n.get("rect")}
+    recent, overview = frames.get("handoff-recent"), frames.get("handoff-overview")
+    if not recent or not overview:
+        return False
+    if wide:
+        return overview["x"] >= recent["x"] + recent["width"] - 2 and abs(overview["y"] - recent["y"]) < 3
+    return overview["y"] >= recent["y"] + recent["height"] - 2
 
 
 def verify():
@@ -135,14 +145,24 @@ def verify():
                    "Home did not load after relaunch")
     closed = check_panels(False)
     press("Care handoff", scroll=True)
-    wait_for_nodes(lambda nodes: has_label(nodes, "1 bottle · 90 ml"), "Expected exactly one 90 ml bottle")
+    nodes = wait_for_nodes(lambda ns: handoff_layout(ns, False) and has_label(ns, "1 bottle · 90 ml"),
+                           "Expected a compact handoff for one 90 ml bottle")
+    as_of = next(n["label"] for n in nodes if (n.get("label") or "").startswith("As of "))
     screen("duo-saved-once")
+    pose("unfold")
+    wait_for_nodes(lambda ns: handoff_layout(ns, True) and has_label(ns, as_of) and has_label(ns, "Bottle · 90 ml"),
+                   "Expanded handoff did not show both panes and the original snapshot")
+    screen("duo-handoff-open")
+    pose("fold")
+    wait_for_nodes(lambda ns: handoff_layout(ns, False) and has_label(ns, as_of) and has_label(ns, "1 bottle · 90 ml"),
+                   "Original handoff did not return to the compact outer display")
+    screen("duo-handoff-refolded")
     press("Close handoff")
     press_button("History")
     wait_for_nodes(lambda nodes: has_label(nodes, note) and has_label(nodes, "Edit bottle 90 ml"),
                    "Saved bottle or its original note missing from History")
     screen("duo-history")
-    return f"PASS. Closed panels: {closed}. Open panels: {opened}. One 90 ml bottle, original note in History."
+    return f"PASS. Closed panels: {closed}. Open panels: {opened}. Same 90 ml handoff through fold/unfold/refold; original note in History."
 
 
 def panel_axis(nodes):
@@ -182,6 +202,70 @@ def verify_bedside():
     wait_for_nodes(lambda n: has_label(n, "Switch to left") and has_label(n, "Pause timer"),
                    "Switch did not start the right side")
     pose("fold")
+    def controls_fit(nodes):
+        frame = next((n["rect"] for n in nodes if n.get("identifier") == "bedside-controls"), None)
+        if not frame or min(frame["width"], frame["height"]) < 180:
+            return False
+        labels = {"Switch to left", "Pause timer", "Finish and save"}
+        buttons = [n["rect"] for n in nodes if n.get("type") == "Button" and n.get("label") in labels]
+        return len(buttons) == len(labels) and all(
+            min(b["width"], b["height"]) >= 44 and b["x"] >= frame["x"] and b["y"] >= frame["y"]
+            and b["x"] + b["width"] <= frame["x"] + frame["width"] + 1
+            and b["y"] + b["height"] <= frame["y"] + frame["height"] + 1 for b in buttons)
+
+    wait_for_nodes(controls_fit, "Buttons squeezed on the folded outer display")
+    screen("bedside-outer-landscape")
+    def tap_outer(label, method):
+        nodes = snapshot("--raw")
+        win = next(n["rect"] for n in nodes if n.get("type") == "Application" and n.get("label") == "BubbiFeed")
+        assert win["width"] > win["height"], "Expected landscape outer display"
+        rect = next(n["rect"] for n in nodes if n.get("type") == "Button" and n.get("label") == label)
+        x = (rect["x"] + rect["width"] / 2) / win["width"]
+        y = (rect["y"] + rect["height"] / 2) / win["height"]
+        print(f"Landscape {label}, method {method}, window {win}, target {rect}", flush=True)
+        if method == "button selector":
+            agent("press", f'role=button label="{label}"')
+        elif method == "portrait-native":
+            control("tap", str(1 - y), str(x))
+        elif method == "opposite-native":
+            control("tap", str(y), str(1 - x))
+        else:
+            agent("press", str(round(rect["x"] + 12)), str(round(y * win["height"])))
+
+    for method in ("button selector", "portrait-native", "opposite-native", "leading edge"):
+        try:
+            tap_outer("Pause timer", method)
+            wait_for_nodes(lambda ns: has_label(ns, "Paused · Right side") and has_label(ns, "Resume right"),
+                           "Right timer still running", timeout=4)
+            break
+        except AssertionError as error:
+            print(f"Landscape attempt: {error}", flush=True)
+            nodes = snapshot("--raw")
+            if has_label(nodes, "Paused · Right side") and has_label(nodes, "Resume right"):
+                break
+            assert has_label(nodes, "Pause timer") and has_label(nodes, "Right side"), "Another control was activated"
+    else:
+        raise AssertionError("Landscape pause did not reach the timer")
+    screen("bedside-landscape-paused")
+    tap_outer("Resume right", method)
+    wait_for_nodes(lambda ns: has_label(ns, "Right side") and has_label(ns, "Pause timer"),
+                   "Landscape resume did not reach the timer")
+    print(f"Landscape pause and resume passed using {method}", flush=True)
+    # On Duo the inner and outer panels have different natural orientations.
+    # Read the lit application's dimensions before exercising the upright outer controls.
+    def outer_upright(nodes):
+        return any(n.get("type") == "Application" and n.get("label") == "BubbiFeed"
+                   and n["rect"]["height"] > n["rect"]["width"] for n in nodes)
+
+    for orientation in ("portrait", "landscape_left"):
+        control("rotate", orientation)
+        try:
+            wait_for_nodes(outer_upright, "Outer screen still landscape")
+            break
+        except AssertionError as error:
+            if orientation == "landscape_left" or str(error) != "Outer screen still landscape":
+                raise
+    wait_for_nodes(lambda n: controls_fit(n) and has_label(n, "Right side"), "Outer timer did not settle")
     press_button("Pause timer")
     nodes = wait_for_nodes(lambda n: has_label(n, "Resume right"), "Right timer did not pause")
     labels = {n.get("label") or "" for n in nodes}
