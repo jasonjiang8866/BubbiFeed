@@ -1,6 +1,14 @@
 name: BubbiFeed iOS simulator
 on:
   workflow_dispatch:
+    inputs:
+      device:
+        description: Acceptance device
+        type: choice
+        default: Standard iPhone
+        options:
+          - Standard iPhone
+          - iPhone Duo
 permissions:
   contents: read
 concurrency:
@@ -11,6 +19,8 @@ jobs:
   acceptance:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      BUILD_PROFILE: ${{ inputs.device == 'iPhone Duo' && 'duo-preview' || 'preview' }}
     defaults:
       run:
         working-directory: app
@@ -52,31 +62,49 @@ jobs:
           set -euo pipefail
           sha=$(git rev-parse HEAD)
           echo "App commit: $sha"
-          eas build:list --platform ios --simulator --build-profile preview --git-commit-hash "$sha" \
+          eas build:list --platform ios --simulator --build-profile "$BUILD_PROFILE" --git-commit-hash "$sha" \
             --status finished --limit 5 --non-interactive --json > "$RUNNER_TEMP/builds.json"
           id=$(jq -r '[.[] | select(.artifacts.buildUrl != null and (.expirationDate == null or .expirationDate > (now | todate)))] | first.id // empty' "$RUNNER_TEMP/builds.json")
           if [[ -z "$id" ]]; then
-            eas build --platform ios --profile preview --non-interactive --wait --json > "$RUNNER_TEMP/builds.json"
+            eas build --platform ios --profile "$BUILD_PROFILE" --non-interactive --wait --json > "$RUNNER_TEMP/builds.json"
             id=$(jq -er --arg sha "$sha" '.[] | select(.status == "FINISHED" and .gitCommitHash == $sha) | .id' "$RUNNER_TEMP/builds.json")
           fi
           echo "id=$id" >> "$GITHUB_OUTPUT"
           echo "Source: \`$sha\` · iOS Simulator build: \`$id\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install the Duo controller
+        if: inputs.device == 'iPhone Duo'
+        run: npm install --global agent-device@0.21.44 --no-audit --no-fund
       - name: Install Appium client
+        if: inputs.device != 'iPhone Duo'
         run: python -m pip install Appium-Python-Client==6.1.8
       - name: Start one iOS simulator
         id: simulator
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           BUILD_ID: ${{ steps.build.outputs.id }}
+          DEVICE: ${{ inputs.device }}
         run: |
           set -euo pipefail
           umask 077
-          eas simulator:start --platform ios --type appium --build-id "$BUILD_ID" \
+          device_flags=()
+          controller=appium
+          if [[ "$DEVICE" == "iPhone Duo" ]]; then
+            device_flags=(--device "$DEVICE")
+            controller=agent-device
+          fi
+          eas simulator:start --platform ios --type "$controller" "${device_flags[@]}" --build-id "$BUILD_ID" \
             --name "BubbiFeed iOS $GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --max-duration-minutes 7 \
             --max-idle-time-minutes 5 --non-interactive > "$RUNNER_TEMP/simulator-start.log" 2>&1
           test -s .env.eas-simulator
           eas simulator:get --json | jq '{id,name,platform,status,deviceRunSessionUrl}'
+      - name: Verify folding on iPhone Duo
+        if: inputs.device == 'iPhone Duo'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EVIDENCE_DIR: ${{ runner.temp }}/ios-evidence
+        run: eas simulator:exec python ../qa/tests/ios/duo.py
       - name: Verify native feeding flows
+        if: inputs.device != 'iPhone Duo'
         timeout-minutes: 12
         env:
           EVIDENCE_DIR: ${{ runner.temp }}/ios-evidence

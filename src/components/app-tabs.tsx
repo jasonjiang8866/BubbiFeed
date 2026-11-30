@@ -1,19 +1,12 @@
 import { Tabs } from 'expo-router';
-import { useColorScheme } from 'react-native';
 
 import AppIcon from '@/components/app-icon';
-import { Colors } from '@/constants/theme';
 
-/**
- * Bottom tab navigator (native: Android & iOS).
- *
- * Uses expo-router's standard JS `Tabs` with Lucide icons so the icons render
- * identically and crisply on every platform (the previous unstable NativeTabs +
- * raster PNGs rendered as fallback blobs on Android).
- */
+import { useTheme } from '@/hooks/use-theme';
+
+// Android uses JS tabs so Lucide icons render consistently.
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
 
   return (
     <Tabs

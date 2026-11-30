@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -9,6 +10,7 @@ import {
   TextInput,
   View
 } from 'react-native';
+import { useTheme } from '@/hooks/use-theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppIcon from '@/components/app-icon';
@@ -19,10 +21,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToast } from '@/components/toast';
 import { FEED_TYPE_COLOR, FEED_TYPE_ICON } from '@/constants/feed-icons';
-import { BottomTabInset, Colors, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatNursingTime, useDisplayClock } from '@/hooks/use-display-clock';
 import { NursingSession, NursingSessionChangedError, NursingSide, nursingDurations, ActiveBabyChangedError, AppSettings, BabyProfile, FeedingLog, FeedingType, newLogId, StorageService } from '@/utils/storage';
-import { useColorScheme } from 'react-native';
 
 export default function LoggerScreen() {
   const [selection, setSelection] = useState<{ baby: BabyProfile; settings: AppSettings } | null>(null);
@@ -49,8 +50,7 @@ export default function LoggerScreen() {
 }
 
 function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settings: AppSettings }) {
-  const scheme = useColorScheme() ?? 'light';
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
   const [activeTab, setActiveTab] = useState<FeedingType>('breast');
   const savingFeed = useRef(false);
   const confettiRef = useRef<ConfettiRef>(null);
@@ -215,6 +215,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
     } finally {
       savingFeed.current = false;
     }
+    Keyboard.dismiss();
     confettiRef.current?.trigger();
     show({
       title: 'Feeding logged',
@@ -712,6 +713,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
               <ThemedText type="smallBold">Notes & Observations</ThemedText>
               <TextInput
                 style={[styles.input, styles.notesInput, { color: colors.text, borderColor: colors.cardBorder }]}
+                accessibilityLabel="Feeding notes"
                 placeholder="Spit up slightly, very hungry, fell asleep..."
                 placeholderTextColor={colors.textSecondary + '70'}
                 value={notes}
