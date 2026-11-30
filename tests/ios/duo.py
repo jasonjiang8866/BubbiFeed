@@ -110,6 +110,42 @@ def handoff_layout(nodes, wide):
     return overview["y"] >= recent["y"] + recent["height"] - 2
 
 
+def verify_handoff():
+    pose("unfold")
+    agent("open", BUNDLE, "--platform", "ios")
+    wait_for_nodes(lambda ns: any(n.get("identifier") == "feeding-actions" for n in ns), "Home did not load")
+    # Home's speedy presets are visible on the inner display. The raw tree includes
+    # their React Native Pressables even when XCTest classifies them as Other.
+    for amount, expected_total in [(90, 90), (120, 210)]:
+        agent("press", f'label="{amount} ml"', "--raw")
+        wait_for_nodes(lambda ns: any(n.get("type") == "StaticText" and n.get("label") == f"{expected_total} ml"
+                                      for n in ns), f"Home did not record a total of {expected_total} ml")
+    press_button("Care handoff")
+    latest, earlier = "Bottle · 120 ml · Formula", "Bottle · 90 ml · Formula"
+    total = "2 bottles · 210 ml"
+    nodes = wait_for_nodes(lambda ns: handoff_layout(ns, True) and has_label(ns, latest)
+                           and has_label(ns, earlier) and has_label(ns, total), "Expanded handoff missing either feed")
+    as_of = next(n["label"] for n in nodes if (n.get("label") or "").startswith("As of "))
+    screen("duo-handoff-open")
+    pose("fold")
+    wait_for_nodes(lambda ns: handoff_layout(ns, False) and has_label(ns, as_of) and has_label(ns, latest)
+                   and not has_label(ns, earlier) and has_label(ns, total), "Compact preview lost its snapshot")
+    screen("duo-handoff-closed")
+    press_button("Show earlier feeds (1)")
+    wait_for_nodes(lambda ns: has_label(ns, earlier), "Earlier feed did not expand")
+    pose("unfold")
+    wait_for_nodes(lambda ns: handoff_layout(ns, True) and has_label(ns, as_of), "Expanded snapshot changed")
+    pose("fold")
+    wait_for_nodes(lambda ns: handoff_layout(ns, False) and has_label(ns, "Hide earlier feeds")
+                   and has_label(ns, earlier) and has_label(ns, as_of), "Refolding reset the selected detail")
+    screen("duo-handoff-refolded")
+    press_button("Close handoff")
+    agent("open", BUNDLE, "--platform", "ios", "--relaunch")
+    press("Care handoff", scroll=True)
+    wait_for_nodes(lambda ns: has_label(ns, total) and has_label(ns, latest), "Saved total changed after relaunch")
+    return "PASS. Same handoff through open/fold/unfold/refold. Latest 120 ml, earlier 90 ml, exactly two bottles totaling 210 ml after relaunch."
+
+
 def verify():
     # The preview server can capture both displays even before the UI controller attaches.
     pose("fold")
@@ -121,7 +157,7 @@ def verify():
     opened = check_panels(True)
     press("Log Manual Feed", scroll=True)
     press("BOTTLE")
-    press("90 ml", scroll=True)
+    agent("press", 'label="90 ml"', "--raw")
     print("Find the bottle notes field", flush=True)
     note = "Duo fold test"
     # The empty iOS TextView joins its label and placeholder. Its editable role is stable.
@@ -145,24 +181,14 @@ def verify():
                    "Home did not load after relaunch")
     closed = check_panels(False)
     press("Care handoff", scroll=True)
-    nodes = wait_for_nodes(lambda ns: handoff_layout(ns, False) and has_label(ns, "1 bottle · 90 ml"),
-                           "Expected a compact handoff for one 90 ml bottle")
-    as_of = next(n["label"] for n in nodes if (n.get("label") or "").startswith("As of "))
+    wait_for_nodes(lambda nodes: has_label(nodes, "1 bottle · 90 ml"), "Expected exactly one 90 ml bottle")
     screen("duo-saved-once")
-    pose("unfold")
-    wait_for_nodes(lambda ns: handoff_layout(ns, True) and has_label(ns, as_of) and has_label(ns, "Bottle · 90 ml"),
-                   "Expanded handoff did not show both panes and the original snapshot")
-    screen("duo-handoff-open")
-    pose("fold")
-    wait_for_nodes(lambda ns: handoff_layout(ns, False) and has_label(ns, as_of) and has_label(ns, "1 bottle · 90 ml"),
-                   "Original handoff did not return to the compact outer display")
-    screen("duo-handoff-refolded")
     press("Close handoff")
     press_button("History")
     wait_for_nodes(lambda nodes: has_label(nodes, note) and has_label(nodes, "Edit bottle 90 ml"),
                    "Saved bottle or its original note missing from History")
     screen("duo-history")
-    return f"PASS. Closed panels: {closed}. Open panels: {opened}. Same 90 ml handoff through fold/unfold/refold; original note in History."
+    return f"PASS. Closed panels: {closed}. Open panels: {opened}. One 90 ml bottle, original note in History."
 
 
 def panel_axis(nodes):
@@ -260,7 +286,8 @@ def verify_bedside():
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     try:
-        result = verify_bedside() if os.environ.get("DUO_FLOW") == "bedside" else verify()
+        flow = os.environ.get("DUO_FLOW", "bottle")
+        result = {"bottle": verify, "bedside": verify_bedside, "handoff": verify_handoff}[flow]()
     except Exception as exc:
         result = f"FAIL: {exc}" if isinstance(exc, (AssertionError, KeyError)) else f"FAIL: {type(exc).__name__}"
         (OUT / "results.txt").write_text(result + "\n")
