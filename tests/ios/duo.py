@@ -2,6 +2,7 @@
 from contextlib import suppress
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import time
@@ -57,9 +58,16 @@ def press(text, *, scroll=False):
 
 
 def wait_for_nodes(predicate, description):
-    deadline = time.monotonic() + 12
+    deadline = time.monotonic() + 30
     while True:
-        nodes = snapshot("--raw")
+        try:
+            nodes = snapshot("--raw")
+        except (AssertionError, subprocess.TimeoutExpired):
+            # UIKit can be briefly unavailable while Duo replaces the active display.
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.5)
+            continue
         if predicate(nodes):
             return nodes
         if time.monotonic() >= deadline:
@@ -71,14 +79,14 @@ def has_label(nodes, label):
     return any(label in (node.get("label") or "") for node in nodes)
 
 
-def press_tab(label):
-    # The Duo's native tab rail can overlap the ordinary page in the AX tree.
-    # Tap its system button using the frame returned for the current display.
-    nodes = snapshot("--raw")
+def press_button(label):
+    # A scroll container can inherit its first child's label. Target the actual button.
+    nodes = wait_for_nodes(lambda ns: any(n.get("type") == "Button" and n.get("label") == label for n in ns),
+                           f"Missing button: {label}")
     rect = next(node["rect"] for node in nodes
                 if node.get("type") == "Button" and node.get("label") == label)
-    agent("press", str(round(rect["x"] + rect["width"] / 2)),
-          str(round(rect["y"] + rect["height"] / 2)))
+    x, y = rect["x"] + rect["width"] / 2, rect["y"] + rect["height"] / 2
+    agent("press", str(round(x)), str(round(y)))
 
 
 def check_panels(expanded):
@@ -130,17 +138,109 @@ def verify():
     wait_for_nodes(lambda nodes: has_label(nodes, "1 bottle · 90 ml"), "Expected exactly one 90 ml bottle")
     screen("duo-saved-once")
     press("Close handoff")
-    press_tab("History")
+    press_button("History")
     wait_for_nodes(lambda nodes: has_label(nodes, note) and has_label(nodes, "Edit bottle 90 ml"),
                    "Saved bottle or its original note missing from History")
     screen("duo-history")
     return f"PASS. Closed panels: {closed}. Open panels: {opened}. One 90 ml bottle, original note in History."
 
 
+def panel_axis(nodes):
+    frames = {n.get("identifier"): n["rect"] for n in nodes if n.get("rect")}
+    readout, controls = frames.get("bedside-readout"), frames.get("bedside-controls")
+    if not readout or not controls:
+        return None
+    if controls["x"] >= readout["x"] + readout["width"] - 1:
+        return "vertical fold"
+    if controls["y"] >= readout["y"] + readout["height"] - 1:
+        return "horizontal fold"
+    return None
+
+
+def history_duration(seconds):
+    minutes, seconds = divmod(seconds, 60)
+    return f"{minutes}m {seconds}s" if minutes else f"{seconds}s"
+
+
+def verify_bedside():
+    pose("fold")
+    agent("open", BUNDLE, "--platform", "ios")
+    press_button("Log Feed")
+    press("Start left timer", scroll=True)
+    pose("half")
+    nodes = wait_for_nodes(lambda n: has_label(n, "Switch to right") and panel_axis(n),
+                           "Bedside timer did not open on a half fold")
+    first_axis = panel_axis(nodes)
+    screen("bedside-half")
+    # The open inner display is wider than it is tall in book orientation.
+    new_orientation = "portrait" if first_axis == "vertical fold" else "landscape_left"
+    control("rotate", new_orientation)
+    wait_for_nodes(lambda n: panel_axis(n) is not None and panel_axis(n) != first_axis,
+                   "Timer panels did not rotate around the fold")
+    screen("bedside-rotated")
+    press_button("Switch to right")
+    wait_for_nodes(lambda n: has_label(n, "Switch to left") and has_label(n, "Pause timer"),
+                   "Switch did not start the right side")
+    pose("fold")
+    def controls_fit(nodes):
+        frame = next((n["rect"] for n in nodes if n.get("identifier") == "bedside-controls"), None)
+        if not frame or min(frame["width"], frame["height"]) < 180:
+            return False
+        labels = {"Switch to left", "Pause timer", "Finish and save"}
+        buttons = [n["rect"] for n in nodes if n.get("type") == "Button" and n.get("label") in labels]
+        return len(buttons) == len(labels) and all(
+            min(b["width"], b["height"]) >= 44 and b["x"] >= frame["x"] and b["y"] >= frame["y"]
+            and b["x"] + b["width"] <= frame["x"] + frame["width"] + 1
+            and b["y"] + b["height"] <= frame["y"] + frame["height"] + 1 for b in buttons)
+
+    wait_for_nodes(controls_fit, "Buttons squeezed on the folded outer display")
+    screen("bedside-outer-landscape")
+    # On Duo the inner and outer panels have different natural orientations.
+    # Read the lit application's dimensions before exercising the upright outer controls.
+    def outer_upright(nodes):
+        return any(n.get("type") == "Application" and n.get("label") == "BubbiFeed"
+                   and n["rect"]["height"] > n["rect"]["width"] for n in nodes)
+
+    for orientation in ("portrait", "landscape_left"):
+        control("rotate", orientation)
+        try:
+            wait_for_nodes(outer_upright, "Outer screen still landscape")
+            break
+        except AssertionError as error:
+            if orientation == "landscape_left" or str(error) != "Outer screen still landscape":
+                raise
+    wait_for_nodes(lambda n: controls_fit(n) and has_label(n, "Right side"), "Outer timer did not settle")
+    press_button("Pause timer")
+    nodes = wait_for_nodes(lambda n: has_label(n, "Resume right"), "Right timer did not pause")
+    labels = {n.get("label") or "" for n in nodes}
+
+    def seconds(pattern, candidates):
+        match = next((m for label in candidates if (m := re.fullmatch(pattern, label))), None)
+        assert match, f"Missing duration matching {pattern}"
+        return int(match[1]) * 60 + int(match[2])
+
+    elapsed = [n.get("label") or "" for n in nodes if n.get("identifier") == "bedside-elapsed"]
+    right = seconds(r"(\d+):(\d{2})", elapsed)
+    left = seconds(r"Total (\d+):(\d{2})", labels) - right
+    assert left > 0 and right > 0, (left, right)
+    screen("bedside-folded")
+    press_button("Finish and save")
+    wait_for_nodes(lambda n: has_label(n, "Start left timer"), "Timer did not finish")
+    agent("open", BUNDLE, "--platform", "ios", "--relaunch")
+    press_button("History")
+    nodes = wait_for_nodes(lambda n: has_label(n, "L: " + history_duration(left))
+                           and has_label(n, "R: " + history_duration(right)),
+                           f"Expected saved nursing times {left}s left and {right}s right")
+    ids = {n["identifier"] for n in nodes if (n.get("identifier") or "").startswith("history-feed-")}
+    assert len(ids) == 1, f"Expected one history entry, found {len(ids)}"
+    screen("bedside-history")
+    return f"PASS. Both fold axes, single nursing entry after relaunch: left {left}s and right {right}s."
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     try:
-        result = verify()
+        result = verify_bedside() if os.environ.get("DUO_FLOW") == "bedside" else verify()
     except Exception as exc:
         result = f"FAIL: {exc}" if isinstance(exc, (AssertionError, KeyError)) else f"FAIL: {type(exc).__name__}"
         (OUT / "results.txt").write_text(result + "\n")

@@ -9,6 +9,13 @@ on:
         options:
           - Standard iPhone
           - iPhone Duo
+      duo_flow:
+        description: Flow to verify on iPhone Duo
+        type: choice
+        default: bottle
+        options:
+          - bottle
+          - bedside
 permissions:
   contents: read
 concurrency:
@@ -102,6 +109,7 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EVIDENCE_DIR: ${{ runner.temp }}/ios-evidence
+          DUO_FLOW: ${{ inputs.duo_flow }}
         run: eas simulator:exec python ../qa/tests/ios/duo.py
       - name: Verify native feeding flows
         if: inputs.device != 'iPhone Duo'
