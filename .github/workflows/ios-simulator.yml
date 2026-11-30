@@ -1,7 +1,7 @@
 name: BubbiFeed iOS simulator
 on:
   push:
-    branches: [qa/bedside-c76e075]
+    branches: [qa/duo-handoff-84a9d9a]
 permissions:
   contents: read
 concurrency:
@@ -22,7 +22,7 @@ jobs:
       - name: Check out the acceptance tools
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: b3acd72f704e15258210e21eb61988435eb27fc4
           path: qa
           persist-credentials: false
       - name: Check out the app at the selected commit
@@ -97,7 +97,7 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           EVIDENCE_DIR: ${{ runner.temp }}/ios-evidence
-          DUO_FLOW: bedside
+          DUO_FLOW: handoff
         run: eas simulator:exec python ../qa/tests/ios/duo.py
       - name: Verify native feeding flows
         if: false
