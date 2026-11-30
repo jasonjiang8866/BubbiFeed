@@ -210,7 +210,11 @@ def history_duration(seconds):
 
 def verify_bedside():
     pose("fold")
-    agent("open", BUNDLE, "--platform", "ios")
+    # The app can already be in the foreground while XCTest is still attaching.
+    with suppress(subprocess.TimeoutExpired):
+        command("agent-device", "open", BUNDLE, "--platform", "ios", timeout=85)
+    wait_for_nodes(lambda ns: any(n.get("identifier") == "feeding-overview" for n in ns),
+                   "Home not ready after attaching")
     press_button("Log Feed")
     press("Start left timer", scroll=True)
     pose("half")
@@ -241,22 +245,22 @@ def verify_bedside():
 
     wait_for_nodes(controls_fit, "Buttons squeezed on the folded outer display")
     screen("bedside-outer-landscape")
-    # On Duo the inner and outer panels have different natural orientations.
-    # Read the lit application's dimensions before exercising the upright outer controls.
-    def outer_upright(nodes):
-        return any(n.get("type") == "Application" and n.get("label") == "BubbiFeed"
-                   and n["rect"]["height"] > n["rect"]["width"] for n in nodes)
+    # Select the native button on the lit panel. Its visual centre in landscape
+    # can be outside the coordinate range of the simulator's portrait touch surface.
+    def landscape_button(label):
+        nodes = snapshot("--raw")
+        assert any(n.get("type") == "Application" and n.get("label") == "BubbiFeed"
+                   and n["rect"]["width"] > n["rect"]["height"] for n in nodes), "Expected landscape outer display"
+        agent("press", f'role=button label="{label}"')
 
-    for orientation in ("portrait", "landscape_left"):
-        control("rotate", orientation)
-        try:
-            wait_for_nodes(outer_upright, "Outer screen still landscape")
-            break
-        except AssertionError as error:
-            if orientation == "landscape_left" or str(error) != "Outer screen still landscape":
-                raise
-    wait_for_nodes(lambda n: controls_fit(n) and has_label(n, "Right side"), "Outer timer did not settle")
-    press_button("Pause timer")
+    landscape_button("Pause timer")
+    wait_for_nodes(lambda ns: has_label(ns, "Paused · Right side") and has_label(ns, "Resume right"),
+                   "Right timer did not pause in landscape")
+    screen("bedside-landscape-paused")
+    landscape_button("Resume right")
+    wait_for_nodes(lambda ns: has_label(ns, "Pause timer") and has_label(ns, "Right side"),
+                   "Right timer did not resume in landscape")
+    landscape_button("Pause timer")
     nodes = wait_for_nodes(lambda n: has_label(n, "Resume right"), "Right timer did not pause")
     labels = {n.get("label") or "" for n in nodes}
 
@@ -270,17 +274,17 @@ def verify_bedside():
     left = seconds(r"Total (\d+):(\d{2})", labels) - right
     assert left > 0 and right > 0, (left, right)
     screen("bedside-folded")
-    press_button("Finish and save")
+    landscape_button("Finish and save")
     wait_for_nodes(lambda n: has_label(n, "Start left timer"), "Timer did not finish")
     agent("open", BUNDLE, "--platform", "ios", "--relaunch")
-    press_button("History")
+    agent("press", 'role=button label="History"')
     nodes = wait_for_nodes(lambda n: has_label(n, "L: " + history_duration(left))
                            and has_label(n, "R: " + history_duration(right)),
                            f"Expected saved nursing times {left}s left and {right}s right")
     ids = {n["identifier"] for n in nodes if (n.get("identifier") or "").startswith("history-feed-")}
     assert len(ids) == 1, f"Expected one history entry, found {len(ids)}"
     screen("bedside-history")
-    return f"PASS. Both fold axes, single nursing entry after relaunch: left {left}s and right {right}s."
+    return f"PASS. Both fold axes, outer-landscape pause/resume/save, single nursing entry after relaunch: left {left}s and right {right}s."
 
 
 if __name__ == "__main__":
