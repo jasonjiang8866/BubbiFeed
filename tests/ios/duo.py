@@ -184,7 +184,12 @@ def history_duration(seconds):
 
 def verify_bedside():
     pose("fold")
-    agent("open", BUNDLE, "--platform", "ios")
+    print("Attach to the foreground app", flush=True)
+    with suppress(subprocess.TimeoutExpired):
+        command("agent-device", "open", BUNDLE, "--platform", "ios", timeout=85)
+    wait_for_nodes(lambda ns: any(n.get("identifier") == "feeding-overview" for n in ns),
+                   "Home not ready after attaching")
+    print("Open the Log Feed tab", flush=True)
     press_button("Log Feed")
     press("Start left timer", scroll=True)
     pose("half")
