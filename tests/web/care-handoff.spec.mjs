@@ -73,3 +73,48 @@ test('copy fallback preserves the preview after a failed clipboard write', async
   await expect(page.getByText('Summary copied.')).toBeVisible();
   expect(await page.evaluate(() => window.copied)).toContain('Care handoff for Aster');
 });
+
+test('unfolding reveals earlier feeds and refolding preserves the same handoff', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    const key = '@feedmybaby_logs_v1';
+    const [previous] = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify([previous, { ...previous, id: 'last',
+      timestamp: '2026-11-28T00:05:00+08:00', details: { bottle: { amount: 90, bottleType: 'breastmilk' } } }]));
+    window.shared = [];
+    Object.defineProperty(navigator, 'share', { value: async ({ text }) => { window.shared.push(text); } });
+  });
+  await page.getByRole('button', { name: 'Care handoff', exact: true }).click();
+  const recent = page.getByTestId('handoff-recent');
+  const overview = page.getByTestId('handoff-overview');
+  const earlier = recent.getByText('Bottle · 120 ml · Formula', { exact: true });
+  const toggle = recent.getByRole('button', { name: /Show earlier feeds/ });
+  async function arrangement() {
+    const [a, b] = await Promise.all([recent.boundingBox(), overview.boundingBox()]);
+    if (!a || !b) return 'missing';
+    if (b.x >= a.x + a.width - 1 && Math.abs(b.y - a.y) < 2) return 'columns';
+    return b.y >= a.y + a.height - 1 ? 'stack' : 'overlap';
+  }
+  await expect.poll(arrangement).toBe('stack');
+  await expect(recent.getByText('Bottle · 90 ml · Breast milk')).toBeVisible();
+  await expect(earlier).toBeHidden();
+  await toggle.click();
+  await expect(earlier).toBeVisible();
+  const timestamp = await page.getByText(/^As of /).innerText();
+  const share = page.getByRole('button', { name: 'Share handoff' });
+  await share.click();
+  await page.setViewportSize({ width: 951, height: 669 });
+  await expect.poll(arrangement).toBe('columns');
+  await expect(earlier).toBeVisible();
+  await expect(recent.getByRole('button')).toHaveCount(0);
+  await page.setViewportSize({ width: 678, height: 466 });
+  await expect.poll(arrangement).toBe('stack');
+  await recent.getByRole('button', { name: 'Hide earlier feeds' }).click();
+  await expect(earlier).toBeHidden();
+  await expect(page.getByText(timestamp, { exact: true })).toBeVisible();
+  await share.click();
+  const shared = await page.evaluate(() => window.shared);
+  expect(shared).toHaveLength(2);
+  expect(shared[0]).toBe(shared[1]);
+  expect(shared[1]).toContain('120 ml');
+});
