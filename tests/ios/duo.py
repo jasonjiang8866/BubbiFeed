@@ -100,6 +100,52 @@ def check_panels(expanded):
     return [a, b]
 
 
+def handoff_layout(nodes, wide):
+    frames = {n.get("identifier"): n["rect"] for n in nodes if n.get("rect")}
+    recent, overview = frames.get("handoff-recent"), frames.get("handoff-overview")
+    if not recent or not overview:
+        return False
+    if wide:
+        return overview["x"] >= recent["x"] + recent["width"] - 2 and abs(overview["y"] - recent["y"]) < 3
+    return overview["y"] >= recent["y"] + recent["height"] - 2
+
+
+def verify_handoff():
+    pose("unfold")
+    agent("open", BUNDLE, "--platform", "ios")
+    wait_for_nodes(lambda ns: any(n.get("identifier") == "feeding-actions" for n in ns), "Home did not load")
+    # Home's speedy presets are visible on the inner display. The raw tree includes
+    # their React Native Pressables even when XCTest classifies them as Other.
+    for amount, expected_total in [(90, 90), (120, 210)]:
+        agent("press", f'label="{amount} ml"', "--raw")
+        wait_for_nodes(lambda ns: any(n.get("type") == "StaticText" and n.get("label") == f"{expected_total} ml"
+                                      for n in ns), f"Home did not record a total of {expected_total} ml")
+    press_button("Care handoff")
+    latest, earlier = "Bottle · 120 ml · Formula", "Bottle · 90 ml · Formula"
+    total = "2 bottles · 210 ml"
+    nodes = wait_for_nodes(lambda ns: handoff_layout(ns, True) and has_label(ns, latest)
+                           and has_label(ns, earlier) and has_label(ns, total), "Expanded handoff missing either feed")
+    as_of = next(n["label"] for n in nodes if (n.get("label") or "").startswith("As of "))
+    screen("duo-handoff-open")
+    pose("fold")
+    wait_for_nodes(lambda ns: handoff_layout(ns, False) and has_label(ns, as_of) and has_label(ns, latest)
+                   and not has_label(ns, earlier) and has_label(ns, total), "Compact preview lost its snapshot")
+    screen("duo-handoff-closed")
+    press_button("Show earlier feeds (1)")
+    wait_for_nodes(lambda ns: has_label(ns, earlier), "Earlier feed did not expand")
+    pose("unfold")
+    wait_for_nodes(lambda ns: handoff_layout(ns, True) and has_label(ns, as_of), "Expanded snapshot changed")
+    pose("fold")
+    wait_for_nodes(lambda ns: handoff_layout(ns, False) and has_label(ns, "Hide earlier feeds")
+                   and has_label(ns, earlier) and has_label(ns, as_of), "Refolding reset the selected detail")
+    screen("duo-handoff-refolded")
+    press_button("Close handoff")
+    agent("open", BUNDLE, "--platform", "ios", "--relaunch")
+    press("Care handoff", scroll=True)
+    wait_for_nodes(lambda ns: has_label(ns, total) and has_label(ns, latest), "Saved total changed after relaunch")
+    return "PASS. Same handoff through open/fold/unfold/refold. Latest 120 ml, earlier 90 ml, exactly two bottles totaling 210 ml after relaunch."
+
+
 def verify():
     # The preview server can capture both displays even before the UI controller attaches.
     pose("fold")
@@ -111,7 +157,7 @@ def verify():
     opened = check_panels(True)
     press("Log Manual Feed", scroll=True)
     press("BOTTLE")
-    press("90 ml", scroll=True)
+    agent("press", 'label="90 ml"', "--raw")
     print("Find the bottle notes field", flush=True)
     note = "Duo fold test"
     # The empty iOS TextView joins its label and placeholder. Its editable role is stable.
@@ -164,7 +210,11 @@ def history_duration(seconds):
 
 def verify_bedside():
     pose("fold")
-    agent("open", BUNDLE, "--platform", "ios")
+    # The app can already be in the foreground while XCTest is still attaching.
+    with suppress(subprocess.TimeoutExpired):
+        command("agent-device", "open", BUNDLE, "--platform", "ios", timeout=85)
+    wait_for_nodes(lambda ns: any(n.get("identifier") == "feeding-overview" for n in ns),
+                   "Home not ready after attaching")
     press_button("Log Feed")
     press("Start left timer", scroll=True)
     pose("half")
@@ -195,22 +245,22 @@ def verify_bedside():
 
     wait_for_nodes(controls_fit, "Buttons squeezed on the folded outer display")
     screen("bedside-outer-landscape")
-    # On Duo the inner and outer panels have different natural orientations.
-    # Read the lit application's dimensions before exercising the upright outer controls.
-    def outer_upright(nodes):
-        return any(n.get("type") == "Application" and n.get("label") == "BubbiFeed"
-                   and n["rect"]["height"] > n["rect"]["width"] for n in nodes)
+    # Select the native button on the lit panel. Its visual centre in landscape
+    # can be outside the coordinate range of the simulator's portrait touch surface.
+    def landscape_button(label):
+        nodes = snapshot("--raw")
+        assert any(n.get("type") == "Application" and n.get("label") == "BubbiFeed"
+                   and n["rect"]["width"] > n["rect"]["height"] for n in nodes), "Expected landscape outer display"
+        agent("press", f'role=button label="{label}"')
 
-    for orientation in ("portrait", "landscape_left"):
-        control("rotate", orientation)
-        try:
-            wait_for_nodes(outer_upright, "Outer screen still landscape")
-            break
-        except AssertionError as error:
-            if orientation == "landscape_left" or str(error) != "Outer screen still landscape":
-                raise
-    wait_for_nodes(lambda n: controls_fit(n) and has_label(n, "Right side"), "Outer timer did not settle")
-    press_button("Pause timer")
+    landscape_button("Pause timer")
+    wait_for_nodes(lambda ns: has_label(ns, "Paused · Right side") and has_label(ns, "Resume right"),
+                   "Right timer did not pause in landscape")
+    screen("bedside-landscape-paused")
+    landscape_button("Resume right")
+    wait_for_nodes(lambda ns: has_label(ns, "Pause timer") and has_label(ns, "Right side"),
+                   "Right timer did not resume in landscape")
+    landscape_button("Pause timer")
     nodes = wait_for_nodes(lambda n: has_label(n, "Resume right"), "Right timer did not pause")
     labels = {n.get("label") or "" for n in nodes}
 
@@ -224,23 +274,24 @@ def verify_bedside():
     left = seconds(r"Total (\d+):(\d{2})", labels) - right
     assert left > 0 and right > 0, (left, right)
     screen("bedside-folded")
-    press_button("Finish and save")
+    landscape_button("Finish and save")
     wait_for_nodes(lambda n: has_label(n, "Start left timer"), "Timer did not finish")
     agent("open", BUNDLE, "--platform", "ios", "--relaunch")
-    press_button("History")
+    agent("press", 'role=button label="History"')
     nodes = wait_for_nodes(lambda n: has_label(n, "L: " + history_duration(left))
                            and has_label(n, "R: " + history_duration(right)),
                            f"Expected saved nursing times {left}s left and {right}s right")
     ids = {n["identifier"] for n in nodes if (n.get("identifier") or "").startswith("history-feed-")}
     assert len(ids) == 1, f"Expected one history entry, found {len(ids)}"
     screen("bedside-history")
-    return f"PASS. Both fold axes, single nursing entry after relaunch: left {left}s and right {right}s."
+    return f"PASS. Both fold axes, outer-landscape pause/resume/save, single nursing entry after relaunch: left {left}s and right {right}s."
 
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     try:
-        result = verify_bedside() if os.environ.get("DUO_FLOW") == "bedside" else verify()
+        flow = os.environ.get("DUO_FLOW", "bottle")
+        result = {"bottle": verify, "bedside": verify_bedside, "handoff": verify_handoff}[flow]()
     except Exception as exc:
         result = f"FAIL: {exc}" if isinstance(exc, (AssertionError, KeyError)) else f"FAIL: {type(exc).__name__}"
         (OUT / "results.txt").write_text(result + "\n")
