@@ -15,7 +15,8 @@ export function AppearanceSettings() {
 
   function option(label: string, selected: boolean, choose: () => Promise<void>, swatches?: readonly string[]) {
     return (
-      <Pressable key={label} testID={`appearance-${label.toLowerCase()}`} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ checked: selected, disabled: !ready }}
+      <Pressable key={label} testID={`appearance-${label.toLowerCase()}`} accessibilityRole="radio" accessibilityLabel={label}
+        aria-checked={selected} aria-disabled={!ready}
         disabled={!ready} onPress={() => { void choose().catch(() => show({ title: 'Appearance not saved', description: 'Please try again.' })); }}
         style={({ pressed }) => [styles.choice, { borderColor: selected ? colors.primaryInk : colors.cardBorder,
           backgroundColor: selected ? colors.backgroundSelected : colors.card, opacity: pressed ? 0.8 : 1 }]}>

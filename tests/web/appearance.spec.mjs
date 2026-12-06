@@ -55,3 +55,28 @@ test('a failed appearance write keeps the current theme and supports retry', asy
   await radio(page, 'Nyonya').click();
   await expect(radio(page, 'Nyonya')).toBeChecked();
 });
+
+for (const [mode, ink, control] of [
+  ['Light', 'rgb(20, 61, 54)', 'rgb(23, 45, 39)'],
+  ['Dark', 'rgb(245, 241, 223)', 'rgb(20, 41, 33)'],
+]) {
+  test(`Nyonya ${mode} carries through logging, history, bottle editing, and insights`, async ({ page }) => {
+    await page.goto('/');
+    await tab(page, 'Settings');
+    await radio(page, 'Nyonya').click();
+    await radio(page, mode).click();
+    await tab(page, 'Log Feed');
+    await page.getByText('BOTTLE', { exact: true }).click();
+    const save = page.getByText('SAVE FEEDING SESSION');
+    await expect(save).toHaveCSS('color', control);
+    await save.click();
+    await expect(page.getByText('Feeding logged')).toBeVisible();
+    await tab(page, 'History');
+    await page.getByRole('button', { name: /^Edit bottle / }).click();
+    await expect(page.getByRole('textbox', { name: 'Bottle volume in ml' })).toHaveCSS('color', ink);
+    await expect(page.getByText('Save changes')).toHaveCSS('color', control);
+    await button(page, 'Cancel').click();
+    await tab(page, 'Insights');
+    await expect(page.getByText('Daily bottle volume')).toHaveCSS('color', ink);
+  });
+}
