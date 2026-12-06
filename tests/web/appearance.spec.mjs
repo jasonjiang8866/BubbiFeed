@@ -33,6 +33,8 @@ test('System tracks changes, both themes support overrides, and the chosen look 
   await radio(page, 'Classic').click();
   await expect(root).toHaveCSS('background-color', 'rgb(255, 249, 246)');
   await radio(page, 'System').click();
+  await expect(radio(page, 'System')).toBeChecked();
+  await expect.poll(() => page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches)).toBe(true);
   await expect(root).toHaveCSS('background-color', 'rgb(31, 25, 22)');
 });
 
