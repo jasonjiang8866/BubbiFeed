@@ -8,15 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-// Premium nursery pastel colors
-const CONFETTI_COLORS = [
-  '#FF9B85', // Warm Coral
-  '#F7A8B8', // Rose Pink
-  '#8CD1CA', // Milky Mint
-  '#FFD97D', // Sunny Apricot
-  '#C5A3FF', // Lavender
-  '#9CCC65', // Soothing Green
-];
+import { useTheme } from '@/hooks/use-theme';
 
 const PARTICLE_COUNT = 60;
 
@@ -90,6 +82,8 @@ const ParticleView = ({
 };
 
 export const Confetti = forwardRef<ConfettiRef, {}>((props, ref) => {
+  const theme = useTheme();
+  const confettiColors = [theme.primary, theme.breast, theme.bottle, theme.solid, theme.lavender, theme.success];
   const [particles, setParticles] = useState<Particle[]>([]);
   // UI-thread progress shared by every particle in the current burst.
   const progress = useSharedValue(0);
@@ -103,7 +97,7 @@ export const Confetti = forwardRef<ConfettiRef, {}>((props, ref) => {
 
         return {
           id: Date.now() + index,
-          color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+          color: confettiColors[Math.floor(Math.random() * confettiColors.length)],
           size: 8 + Math.random() * 9,
           isRound: Math.random() > 0.5,
           angle,

@@ -17,7 +17,8 @@ import { Confetti, ConfettiRef } from '@/components/confetti';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToast } from '@/components/toast';
-import { FEED_TYPE_COLOR, FEED_TYPE_ICON } from '@/constants/feed-icons';
+import { NyonyaTiles } from '@/components/nyonya-tiles';
+import { FEED_TYPE_ICON } from '@/constants/feed-icons';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatNursingTime, useDisplayClock } from '@/hooks/use-display-clock';
 import { useTheme } from '@/hooks/use-theme';
@@ -187,6 +188,7 @@ export default function HomeScreen() {
       >
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           
+          <NyonyaTiles />
           {/* Dashboard Switcher Header */}
           <View style={styles.header}>
             <View style={styles.babyProfileSection}>
@@ -208,10 +210,10 @@ export default function HomeScreen() {
                   size={28}
                   color={
                     activeBaby?.gender === 'boy'
-                      ? colors.bottle
+                      ? colors.bottleInk
                       : activeBaby?.gender === 'girl'
-                      ? colors.breast
-                      : colors.solid
+                      ? colors.breastInk
+                      : colors.solidInk
                   }
                 />
               </View>
@@ -220,7 +222,7 @@ export default function HomeScreen() {
                 <ThemedText type="bold" style={styles.babyName}>
                   {activeBaby?.name || 'My Little Baby'}
                 </ThemedText>
-                <ThemedText type="small" style={{ color: colors.primary, fontWeight: 'bold' }}>
+                <ThemedText type="small" style={{ color: colors.primaryInk, fontWeight: 'bold' }}>
                   {getBabyAge()}
                 </ThemedText>
               </View>
@@ -260,7 +262,7 @@ export default function HomeScreen() {
                 { backgroundColor: colors.backgroundElement, borderColor: colors.breast, opacity: pressed ? 0.8 : 1 },
               ]}
             >
-              <AppIcon name={running ? 'timer' : 'pause'} size={24} color={colors.breast} />
+              <AppIcon name={running ? 'timer' : 'pause'} size={24} color={colors.breastInk} />
               <View style={{ flex: 1 }}>
                 <ThemedText type="bold">Continue nursing</ThemedText>
                 <ThemedText type="small" style={{ color: colors.textSecondary }}>
@@ -278,13 +280,13 @@ export default function HomeScreen() {
                 <ThemedText type="smallBold" style={{ color: colors.textSecondary, textTransform: 'uppercase' }}>
                   Time Since Last Feed
                 </ThemedText>
-                <ThemedText style={[styles.dialCounter, { color: colors.primary }]}>{timeSinceLastFeed}</ThemedText>
+                <ThemedText style={[styles.dialCounter, { color: colors.primaryInk }]}>{timeSinceLastFeed}</ThemedText>
                 {lastFeedObj && (
                   <View style={styles.lastFeedSubDetails}>
                     <AppIcon
                       name={FEED_TYPE_ICON[lastFeedObj.type]}
                       size={14}
-                      color={colors[FEED_TYPE_COLOR[lastFeedObj.type]]}
+                      color={colors[`${lastFeedObj.type}Ink`]}
                     />
                     <ThemedText type="small" style={{ color: colors.textSecondary }}>
                       Last Session: {lastFeedObj.type.toUpperCase()} at {new Date(lastFeedObj.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
@@ -298,17 +300,17 @@ export default function HomeScreen() {
                 <ThemedText type="subtitle" style={styles.cardTitle}>Today's Nursing Scorecard</ThemedText>
                 <View style={styles.totalsGrid}>
                   <View style={styles.totalItem}>
-                    <AppIcon name="baby" size={22} color={colors.breast} />
+                    <AppIcon name="baby" size={22} color={colors.breastInk} />
                     <ThemedText type="bold">{todayNursingMins}m</ThemedText>
                     <ThemedText type="small" style={{ color: colors.textSecondary }}>Nursing</ThemedText>
                   </View>
                   <View style={styles.totalItem}>
-                    <AppIcon name="milk" size={22} color={colors.bottle} />
+                    <AppIcon name="milk" size={22} color={colors.bottleInk} />
                     <ThemedText type="bold">{getVolumeDisplay(todayBottleMl)}</ThemedText>
                     <ThemedText type="small" style={{ color: colors.textSecondary }}>Bottle</ThemedText>
                   </View>
                   <View style={styles.totalItem}>
-                    <AppIcon name="apple" size={22} color={colors.solid} />
+                    <AppIcon name="apple" size={22} color={colors.solidInk} />
                     <ThemedText type="bold">{todaySolidsCount}</ThemedText>
                     <ThemedText type="small" style={{ color: colors.textSecondary }}>Solids</ThemedText>
                   </View>
@@ -326,7 +328,7 @@ export default function HomeScreen() {
               {/* 3 AM Fast Bottle Logger */}
               <ThemedView type="backgroundElement" style={styles.presetsCard}>
                 <View style={styles.presetTitleRow}>
-                  <AppIcon name="zap" size={14} color={colors.primary} />
+                  <AppIcon name="zap" size={14} color={colors.primaryInk} />
                   <ThemedText type="smallBold">3 AM Speedy Presets</ThemedText>
                 </View>
                 <ThemedText type="small" style={{ color: colors.textSecondary, marginTop: -Spacing.one }}>
@@ -340,7 +342,7 @@ export default function HomeScreen() {
                       { backgroundColor: colors.bottle, transform: [{ scale: pressed ? 0.94 : 1 }] },
                     ]}
                   >
-                    <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>{getVolumeDisplay(90)}</ThemedText>
+                    <ThemedText type="smallBold" style={{ color: colors.onAccent }}>{getVolumeDisplay(90)}</ThemedText>
                   </Pressable>
                   <Pressable
                     onPress={() => handleSpeedyBottleLog(120)}
@@ -349,7 +351,7 @@ export default function HomeScreen() {
                       { backgroundColor: colors.bottle, transform: [{ scale: pressed ? 0.94 : 1 }] },
                     ]}
                   >
-                    <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>{getVolumeDisplay(120)}</ThemedText>
+                    <ThemedText type="smallBold" style={{ color: colors.onAccent }}>{getVolumeDisplay(120)}</ThemedText>
                   </Pressable>
                   <Pressable
                     onPress={() => handleSpeedyBottleLog(150)}
@@ -358,7 +360,7 @@ export default function HomeScreen() {
                       { backgroundColor: colors.bottle, transform: [{ scale: pressed ? 0.94 : 1 }] },
                     ]}
                   >
-                    <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>{getVolumeDisplay(150)}</ThemedText>
+                    <ThemedText type="smallBold" style={{ color: colors.onAccent }}>{getVolumeDisplay(150)}</ThemedText>
                   </Pressable>
                 </View>
               </ThemedView>
@@ -372,8 +374,8 @@ export default function HomeScreen() {
                     { backgroundColor: colors.primary + '20', transform: [{ scale: pressed ? 0.95 : 1 }] },
                   ]}
                 >
-                  <AppIcon name="penLine" size={22} color={colors.primary} />
-                  <ThemedText type="smallBold" style={{ color: colors.primary }}>Log Manual Feed</ThemedText>
+                  <AppIcon name="penLine" size={22} color={colors.primaryInk} />
+                  <ThemedText type="smallBold" style={{ color: colors.primaryInk }}>Log Manual Feed</ThemedText>
                 </Pressable>
                 <Pressable
                   onPress={() => router.push('/history')}
@@ -382,8 +384,8 @@ export default function HomeScreen() {
                     { backgroundColor: colors.bottle + '20', transform: [{ scale: pressed ? 0.95 : 1 }] },
                   ]}
                 >
-                  <AppIcon name="history" size={20} color={colors.bottle} />
-                  <ThemedText type="smallBold" style={{ color: colors.bottle }}>View Ledger</ThemedText>
+                  <AppIcon name="history" size={20} color={colors.bottleInk} />
+                  <ThemedText type="smallBold" style={{ color: colors.bottleInk }}>View Ledger</ThemedText>
                 </Pressable>
               </View>
 
@@ -398,11 +400,11 @@ export default function HomeScreen() {
                 ) : (
                   <View style={styles.recentList}>
                     {logs.slice(0, 3).map((log) => {
-                      const labelColor = colors[FEED_TYPE_COLOR[log.type]];
+                      const labelColor = colors[`${log.type}Ink`];
 
                       return (
-                        <View key={log.id} style={styles.recentItem}>
-                          <View style={[styles.recentIconBadge, { backgroundColor: labelColor + '20' }]}>
+                        <View key={log.id} style={[styles.recentItem, { borderBottomColor: colors.cardBorder }]}>
+                          <View style={[styles.recentIconBadge, { backgroundColor: colors[log.type] + '20' }]}>
                             <AppIcon name={FEED_TYPE_ICON[log.type]} size={16} color={labelColor} />
                           </View>
                           <View style={{ flex: 1 }}>
@@ -413,7 +415,7 @@ export default function HomeScreen() {
                               {new Date(log.timestamp).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} - {log.notes || 'No notes'}
                             </ThemedText>
                           </View>
-                          <View style={styles.recentDetailsBadge}>
+                          <View style={[styles.recentDetailsBadge, { backgroundColor: colors.card }]}>
                             <ThemedText type="smallBold" style={{ color: labelColor }}>
                               {log.type === 'bottle'
                                 ? getVolumeDisplay(log.details.bottle?.amount || 0)
@@ -594,7 +596,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.three,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.03)',
     paddingBottom: Spacing.two,
   },
   recentIconBadge: {
@@ -608,6 +609,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.two,
     paddingVertical: Spacing.one,
     borderRadius: 8,
-    backgroundColor: 'rgba(0,0,0,0.02)',
   },
 });

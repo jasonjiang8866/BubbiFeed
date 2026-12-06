@@ -13,9 +13,11 @@ const tabs = [
 export default function AppTabs() {
   const colors = useTheme();
   return (
-    <NativeTabs tintColor={colors.text}>
+    <NativeTabs tintColor={colors.primaryInk} backgroundColor={colors.card}
+      iconColor={{ default: colors.textSecondary, selected: colors.primaryInk }}
+      labelStyle={{ default: { color: colors.textSecondary }, selected: { color: colors.primaryInk } }}>
       {tabs.map(({ name, label, symbol }) => (
-        <NativeTabs.Trigger key={name} name={name} disableAutomaticContentInsets>
+        <NativeTabs.Trigger key={name} name={name} disableAutomaticContentInsets disableTransparentOnScrollEdge contentStyle={{ backgroundColor: colors.background }}>
           <NativeTabs.Trigger.Label>{label}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={symbol} />
         </NativeTabs.Trigger>

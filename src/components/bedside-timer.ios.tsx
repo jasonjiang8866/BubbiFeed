@@ -1,4 +1,5 @@
 import { useHinge } from 'expo-hinge';
+import { StatusBar } from 'expo-status-bar';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -83,6 +84,7 @@ function TimerPanels({ partial, babyName, session, leftSeconds, rightSeconds, on
 export function BedsideTimer(props: BedsideTimerProps) {
   return (
     <SafeAreaView style={styles.safe}>
+      <StatusBar style="light" />
       <ReservedRegionsProvider style={styles.flex}>
         <TimerPanels {...props} />
       </ReservedRegionsProvider>
