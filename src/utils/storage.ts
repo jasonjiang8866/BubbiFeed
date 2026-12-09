@@ -1,3 +1,4 @@
+import type { ColorMode, ThemeStyle } from '../constants/palettes';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface BabyProfile {
@@ -74,7 +75,8 @@ export interface FeedingLog {
 export interface AppSettings {
   activeBabyId: string | null;
   volumeUnit: 'ml' | 'oz';
-  isDarkMode: boolean;
+  colorMode: ColorMode;
+  themeStyle: ThemeStyle;
 }
 
 const STORAGE_KEYS = {
@@ -102,7 +104,8 @@ const DEFAULT_BABY: BabyProfile = {
 const DEFAULT_SETTINGS: AppSettings = {
   activeBabyId: 'default-baby-id',
   volumeUnit: 'ml',
-  isDarkMode: false,
+  colorMode: 'system',
+  themeStyle: 'classic',
 };
 
 
@@ -111,7 +114,17 @@ async function loadData<T>(key: string, defaultValue: T): Promise<T> {
   return value === null ? defaultValue : JSON.parse(value);
 }
 
-const readSettings = () => loadData<AppSettings>(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+async function readSettings(): Promise<AppSettings> {
+  const saved = await loadData<Partial<AppSettings> & { isDarkMode?: boolean }>(STORAGE_KEYS.SETTINGS, DEFAULT_SETTINGS);
+  const { isDarkMode, colorMode, themeStyle, ...rest } = saved;
+  // The old default was false even for people following a dark system.
+  const mode = colorMode === undefined && isDarkMode === true ? 'dark' : colorMode;
+  return {
+    ...DEFAULT_SETTINGS, ...rest,
+    colorMode: mode === 'light' || mode === 'dark' ? mode : 'system',
+    themeStyle: themeStyle === 'nyonya' ? 'nyonya' : 'classic',
+  };
+}
 const readLogs = () => loadData<FeedingLog[]>(STORAGE_KEYS.LOGS, []);
 async function readProfiles(): Promise<BabyProfile[]> {
   const profiles = await loadData<BabyProfile[]>(STORAGE_KEYS.PROFILES, []);

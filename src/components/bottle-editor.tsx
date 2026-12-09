@@ -62,7 +62,7 @@ export function BottleEditor({ original, onClose, onSaved }: Props) {
           </View>
           {error ? <ThemedText accessibilityRole="alert">{error}</ThemedText> : null}
           <Pressable accessibilityRole="button" onPress={save} style={[styles.save, { backgroundColor: colors.bottle }]}>
-            <ThemedText type="bold" style={{ color: '#203332' }}>Save changes</ThemedText>
+            <ThemedText type="bold" style={{ color: colors.onAccent }}>Save changes</ThemedText>
           </Pressable>
         </ScrollView>
       </SafeAreaView>

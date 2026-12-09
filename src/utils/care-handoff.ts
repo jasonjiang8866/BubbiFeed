@@ -42,7 +42,7 @@ export function buildCareHandoff(baby: Pick<BabyProfile, 'id' | 'name'>, logs: r
     } else {
       description = solid?.foodDescription ? `Solids · ${solid.foodDescription}` : 'Solids';
     }
-    return `${date.format(new Date(log.timestamp))} · ${description}`;
+    return { time: date.format(new Date(log.timestamp)), description };
   });
   const timer = session?.babyId === baby.id
     ? `Nursing timer · ${session.runningSince === null ? 'Paused' : 'Running'} · ${session.side === 'left' ? 'Left' : 'Right'} side`
@@ -54,12 +54,12 @@ export function buildCareHandoff(baby: Pick<BabyProfile, 'id' | 'name'>, logs: r
     `Nursing · ${duration(totals.nursingSeconds)}`,
     `${totals.solids} solid ${totals.solids === 1 ? 'feed' : 'feeds'}`,
   ];
-  const latest = recent.length ? recent : ['No feeds recorded yet.'];
-  const sections = [
+  const overview = [
     { heading: 'Today', lines: today },
     ...(timer ? [{ heading: 'In progress', lines: [timer] }] : []),
-    { heading: 'Recent feeds · newest first', lines: latest },
   ];
+  const latest = recent.map(feed => `${feed.time} · ${feed.description}`);
+  const sections = [...overview, { heading: 'Recent feeds · newest first', lines: latest.length ? latest : ['No feeds recorded yet.'] }];
   const message = [title + '\n' + asOf, ...sections.map(s => [s.heading, ...s.lines].join('\n'))].join('\n\n');
-  return { title, asOf, sections, message };
+  return { title, asOf, overview, recent, message };
 }

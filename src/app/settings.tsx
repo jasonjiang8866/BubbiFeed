@@ -11,19 +11,19 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useTheme } from '@/hooks/use-theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AppearanceSettings } from '@/components/appearance-settings';
 import { useToast } from '@/components/toast';
 import AppIcon from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, Colors, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { AppSettings, BabyProfile, localCalendarDate, StorageService } from '@/utils/storage';
-import { useColorScheme } from 'react-native';
 
 export default function SettingsScreen() {
-  const scheme = useColorScheme() ?? 'light';
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
 
   const [profiles, setProfiles] = useState<BabyProfile[]>([]);
   const [settings, setSettings] = useState<AppSettings | null>(null);
@@ -161,9 +161,11 @@ export default function SettingsScreen() {
             </ThemedText>
           </ThemedView>
 
+          <AppearanceSettings />
+
           {/* Unit Toggle Section */}
           <ThemedView type="backgroundElement" style={styles.card}>
-            <View style={styles.cardHeader}>
+            <View style={[styles.cardHeader, { borderBottomColor: colors.cardBorder }]}>
               <ThemedText type="subtitle">Measurement Preferences</ThemedText>
             </View>
             <View style={styles.settingRow}>
@@ -180,7 +182,7 @@ export default function SettingsScreen() {
                   { backgroundColor: colors.backgroundSelected, transform: [{ scale: pressed ? 0.94 : 1 }] },
                 ]}
               >
-                <ThemedText type="bold" style={{ color: colors.primary }}>
+                <ThemedText type="bold" style={{ color: colors.primaryInk }}>
                   {settings?.volumeUnit.toUpperCase() || 'ML'}
                 </ThemedText>
               </Pressable>
@@ -190,7 +192,7 @@ export default function SettingsScreen() {
           {/* Baby Profiles Section */}
           {!editor ? (
             <ThemedView type="backgroundElement" style={styles.card}>
-              <View style={[styles.cardHeader, styles.profilesHeader]}>
+              <View style={[styles.cardHeader, styles.profilesHeader, { borderBottomColor: colors.cardBorder }]}>
                 <ThemedText type="subtitle" style={{ flexShrink: 1 }} numberOfLines={1}>Baby Profiles</ThemedText>
                 <Pressable
                   onPress={startAddProfile}
@@ -200,8 +202,8 @@ export default function SettingsScreen() {
                   ]}
                 >
                   <View style={styles.addButtonInner}>
-                    <AppIcon name="plus" size={14} color={colors.primary} />
-                    <ThemedText type="smallBold" style={{ color: colors.primary }}>Add Baby</ThemedText>
+                    <AppIcon name="plus" size={14} color={colors.primaryInk} />
+                    <ThemedText type="smallBold" style={{ color: colors.primaryInk }}>Add Baby</ThemedText>
                   </View>
                 </Pressable>
               </View>
@@ -219,7 +221,7 @@ export default function SettingsScreen() {
                     key={baby.id}
                     style={[
                       styles.profileItem,
-                      { borderColor: isActive ? colors.primary : colors.cardBorder },
+                      { backgroundColor: colors.card, borderColor: isActive ? colors.primaryInk : colors.cardBorder },
                     ]}
                   >
                     <Pressable
@@ -247,10 +249,10 @@ export default function SettingsScreen() {
                           size={22}
                           color={
                             baby.gender === 'boy'
-                              ? colors.bottle
+                              ? colors.bottleInk
                               : baby.gender === 'girl'
-                              ? colors.breast
-                              : colors.solid
+                              ? colors.breastInk
+                              : colors.solidInk
                           }
                         />
                       </View>
@@ -261,7 +263,7 @@ export default function SettingsScreen() {
                           </ThemedText>
                           {isActive && (
                             <View style={[styles.activeBadge, { backgroundColor: colors.primary + '30', flexShrink: 0 }]}>
-                              <ThemedText style={{ fontSize: 9, color: colors.primary, fontWeight: 'bold' }}>
+                              <ThemedText style={{ fontSize: 9, color: colors.primaryInk, fontWeight: 'bold' }}>
                                 ACTIVE
                               </ThemedText>
                             </View>
@@ -296,7 +298,7 @@ export default function SettingsScreen() {
                             { transform: [{ scale: pressed ? 0.88 : 1 }] }
                           ]}
                         >
-                          <AppIcon name="trash" size={18} color={colors.breast} />
+                          <AppIcon name="trash" size={18} color={colors.breastInk} />
                         </Pressable>
                       )}
                     </View>
@@ -321,7 +323,7 @@ export default function SettingsScreen() {
                   <TextInput
                     style={[styles.input, { color: colors.text, borderColor: colors.cardBorder }]}
                     placeholder="e.g. Liam, Emma"
-                    placeholderTextColor={colors.textSecondary + '70'}
+                    placeholderTextColor={colors.textSecondary}
                     defaultValue={editor.profile.name}
                     autoCorrect={false}
                     onChangeText={value => { draft.current.name = value; }}
@@ -333,7 +335,7 @@ export default function SettingsScreen() {
                   <TextInput
                     style={[styles.input, { color: colors.text, borderColor: colors.cardBorder }]}
                     placeholder="2026-05-20"
-                    placeholderTextColor={colors.textSecondary + '70'}
+                    placeholderTextColor={colors.textSecondary}
                     accessibilityLabel="Birth date"
                     defaultValue={editor.profile.birthDate.split('T')[0]}
                     onChangeText={value => { draft.current.birthDate = value; }}
@@ -358,7 +360,7 @@ export default function SettingsScreen() {
                       >
                         <ThemedText
                           type="smallBold"
-                          style={{ color: gender === g ? '#FFFFFF' : colors.text }}
+                          style={{ color: gender === g ? colors.onAccent : colors.text }}
                         >
                           {g.toUpperCase()}
                         </ThemedText>
@@ -373,7 +375,7 @@ export default function SettingsScreen() {
                     style={[styles.input, { color: colors.text, borderColor: colors.cardBorder }]}
                     accessibilityLabel="Birth weight in grams"
                     placeholder="e.g. 3200 for 3.2kg"
-                    placeholderTextColor={colors.textSecondary + '70'}
+                    placeholderTextColor={colors.textSecondary}
                     defaultValue={String(editor.profile.birthWeight)}
                     onChangeText={value => { draft.current.birthWeight = value; }}
                     keyboardType="number-pad"
@@ -399,7 +401,7 @@ export default function SettingsScreen() {
                       { backgroundColor: colors.primary, transform: [{ scale: pressed ? 0.95 : 1 }] }
                     ]}
                   >
-                    <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>
+                    <ThemedText type="smallBold" style={{ color: colors.onAccent }}>
                       Save Baby
                     </ThemedText>
                   </Pressable>
@@ -446,7 +448,6 @@ const styles = StyleSheet.create({
   },
   cardHeader: {
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
     paddingBottom: Spacing.two,
   },
   profilesHeader: {
@@ -482,7 +483,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderRadius: Spacing.three,
     padding: Spacing.three,
-    backgroundColor: 'rgba(255, 255, 255, 0.03)',
   },
   profileMeta: {
     flexDirection: 'row',

@@ -15,7 +15,7 @@ function ClockInput({ value, onChange }: { value: string; onChange: (clock: stri
   const colors = useTheme();
   const initial = useRef(value);
   return (
-    <TextInput accessibilityLabel="Feeding time in 24-hour format" placeholder="23:50"
+    <TextInput accessibilityLabel="Feeding time in 24-hour format" placeholder="23:50" placeholderTextColor={colors.textSecondary}
       defaultValue={initial.current} onChangeText={onChange} keyboardType="numbers-and-punctuation"
       selectTextOnFocus maxLength={5} returnKeyType="done"
       style={[styles.clock, { color: colors.text, borderColor: colors.cardBorder }]} />
@@ -48,7 +48,7 @@ export function FeedingTimeField({ value, onChange, original }: Props) {
                 <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected }}
                   onPress={() => onChange({ ...value, day })}
                   style={[styles.choice, { backgroundColor: selected ? colors.primary : colors.backgroundSelected }]}>
-                  <ThemedText type="smallBold" style={{ color: selected ? '#42251e' : colors.text }}>{label}</ThemedText>
+                  <ThemedText type="smallBold" style={{ color: selected ? colors.onAccent : colors.text }}>{label}</ThemedText>
                 </Pressable>
               );
             })}

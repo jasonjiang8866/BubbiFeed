@@ -20,9 +20,9 @@ test('handoff counts the local day and shows only the latest three completed fee
   ];
   const before = structuredClone(logs);
   const summary = buildCareHandoff(baby, logs, { babyId: 'a', side: 'right', runningSince: now }, 'ml', now);
-  assert.deepEqual(summary.sections[0].lines, ['1 bottle · 90 ml', 'Nursing · 1 min 30 sec', '0 solid feeds']);
-  assert.deepEqual(summary.sections[1].lines, ['Nursing timer · Running · Right side']);
-  const recent = summary.sections[2].lines;
+  assert.deepEqual(summary.overview[0].lines, ['1 bottle · 90 ml', 'Nursing · 1 min 30 sec', '0 solid feeds']);
+  assert.deepEqual(summary.overview[1].lines, ['Nursing timer · Running · Right side']);
+  const recent = summary.recent.map(feed => feed.description);
   assert.equal(recent.length, 3);
   assert.match(recent[0], /Nursing · L 1 min · R 30 sec/);
   assert.match(recent[1], /90 ml/);

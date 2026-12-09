@@ -1,19 +1,22 @@
 import { useState } from 'react';
-import { Dimensions, StyleSheet } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
+import { useTheme } from '@/hooks/use-theme';
+
 const DURATION = 600;
 
 export function AnimatedSplashOverlay() {
+  const colors = useTheme();
+  const { height } = useWindowDimensions();
   const [visible, setVisible] = useState(true);
 
   if (!visible) return null;
 
   const splashKeyframe = new Keyframe({
     0: {
-      transform: [{ scale: INITIAL_SCALE_FACTOR }],
+      transform: [{ scale: height / 90 }],
       opacity: 1,
     },
     20: {
@@ -38,7 +41,7 @@ export function AnimatedSplashOverlay() {
           scheduleOnRN(setVisible, false);
         }
       })}
-      style={styles.backgroundSolidColor}
+      style={[styles.backgroundSolidColor, { backgroundColor: colors.background }]}
     />
   );
 }
@@ -46,7 +49,6 @@ export function AnimatedSplashOverlay() {
 const styles = StyleSheet.create({
   backgroundSolidColor: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#FFF9F6',
     zIndex: 1000,
   },
 });

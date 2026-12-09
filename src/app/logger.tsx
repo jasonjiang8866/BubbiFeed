@@ -2,6 +2,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   Alert,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -9,9 +10,11 @@ import {
   TextInput,
   View
 } from 'react-native';
+import { useTheme } from '@/hooks/use-theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppIcon from '@/components/app-icon';
+import { BedsideTimer, useBedsideTimer } from '@/components/bedside-timer';
 import { FeedingTimeField } from '@/components/feeding-time-field';
 import { resolveFeedingTime, type FeedingTimeDraft } from '@/utils/feeding-time';
 import { Confetti, ConfettiRef } from '@/components/confetti';
@@ -19,10 +22,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToast } from '@/components/toast';
 import { FEED_TYPE_COLOR, FEED_TYPE_ICON } from '@/constants/feed-icons';
-import { BottomTabInset, Colors, MaxContentWidth, Spacing } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatNursingTime, useDisplayClock } from '@/hooks/use-display-clock';
 import { NursingSession, NursingSessionChangedError, NursingSide, nursingDurations, ActiveBabyChangedError, AppSettings, BabyProfile, FeedingLog, FeedingType, newLogId, StorageService } from '@/utils/storage';
-import { useColorScheme } from 'react-native';
 
 export default function LoggerScreen() {
   const [selection, setSelection] = useState<{ baby: BabyProfile; settings: AppSettings } | null>(null);
@@ -49,8 +51,7 @@ export default function LoggerScreen() {
 }
 
 function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settings: AppSettings }) {
-  const scheme = useColorScheme() ?? 'light';
-  const colors = Colors[scheme === 'unspecified' ? 'light' : scheme];
+  const colors = useTheme();
   const [activeTab, setActiveTab] = useState<FeedingType>('breast');
   const savingFeed = useRef(false);
   const confettiRef = useRef<ConfettiRef>(null);
@@ -215,6 +216,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
     } finally {
       savingFeed.current = false;
     }
+    Keyboard.dismiss();
     confettiRef.current?.trigger();
     show({
       title: 'Feeding logged',
@@ -242,6 +244,12 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
     return `${ml} ml`;
   };
 
+  const bedside = useBedsideTimer(timerReady && activeTab === 'breast' && breastMode === 'timer' ? session?.id : undefined);
+  if (bedside.visible && session) {
+    return <BedsideTimer partial={bedside.partial} babyName={activeBaby.name} session={session} leftSeconds={leftSeconds} rightSeconds={rightSeconds}
+      onChange={changeTimer} onFinish={handleSaveFeed} onBack={bedside.close} />;
+  }
+
   const quickBottlePresets = [60, 90, 120, 150, 180, 240];
 
   return (
@@ -257,11 +265,11 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                   Log Feeding
                 </ThemedText>
                 <ThemedText type="small" style={{ color: colors.textSecondary }}>
-                  Recording for: <ThemedText type="smallBold" style={{ color: colors.primary }}>{activeBaby?.name || 'Nursery Baby'}</ThemedText>
+                  Recording for: <ThemedText type="smallBold" style={{ color: colors.primaryInk }}>{activeBaby?.name || 'Nursery Baby'}</ThemedText>
                 </ThemedText>
               </View>
               <View style={[styles.avatarBadge, { backgroundColor: colors.primary + '20' }]}>
-                <AppIcon name="milk" size={20} color={colors.primary} />
+                <AppIcon name="milk" size={20} color={colors.primaryInk} />
               </View>
             </View>
           </ThemedView>
@@ -286,7 +294,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                   <ThemedText
                     type="smallBold"
                     style={{
-                      color: isActive ? '#FFFFFF' : colors.textSecondary,
+                      color: isActive ? colors.onAccent : colors.textSecondary,
                     }}
                   >
                     {tab.toUpperCase()}
@@ -318,8 +326,8 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                     ]}
                   >
                     <View style={styles.toggleBtnInner}>
-                      <AppIcon name="timer" size={14} color={breastMode === 'timer' ? '#FFFFFF' : colors.text} />
-                      <ThemedText type="smallBold" style={{ color: breastMode === 'timer' ? '#FFFFFF' : colors.text }}>
+                      <AppIcon name="timer" size={14} color={breastMode === 'timer' ? colors.onAccent : colors.text} />
+                      <ThemedText type="smallBold" style={{ color: breastMode === 'timer' ? colors.onAccent : colors.text }}>
                         LIVE TIMER
                       </ThemedText>
                     </View>
@@ -340,8 +348,8 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                     ]}
                   >
                     <View style={styles.toggleBtnInner}>
-                      <AppIcon name="penLine" size={14} color={breastMode === 'manual' ? '#FFFFFF' : colors.text} />
-                      <ThemedText type="smallBold" style={{ color: breastMode === 'manual' ? '#FFFFFF' : colors.text }}>
+                      <AppIcon name="penLine" size={14} color={breastMode === 'manual' ? colors.onAccent : colors.text} />
+                      <ThemedText type="smallBold" style={{ color: breastMode === 'manual' ? colors.onAccent : colors.text }}>
                         MANUAL INPUT
                       </ThemedText>
                     </View>
@@ -356,10 +364,10 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
 
                     <View style={styles.breastTimerRow}>
                       {/* Left Side */}
-                      <View style={[styles.breastCard, { borderColor: timerActive === 'left' ? colors.breast : colors.cardBorder }]}>
+                      <View style={[styles.breastCard, { backgroundColor: colors.card, borderColor: timerActive === 'left' ? colors.breast : colors.cardBorder }]}>
                         <ThemedText type="smallBold" style={{ color: colors.textSecondary }}>LEFT SIDE</ThemedText>
                         <ThemedText
-                          style={[styles.timerDigit, { color: leftSeconds > 0 ? colors.breast : colors.text }]}
+                          style={[styles.timerDigit, { color: leftSeconds > 0 ? colors.breastInk : colors.text }]}
                           numberOfLines={1}
                           maxFontSizeMultiplier={1}
                         >
@@ -381,16 +389,16 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                           <AppIcon
                             name={timerActive === 'left' ? 'pause' : 'play'}
                             size={18}
-                            color={timerActive === 'left' ? colors.primary : colors.text}
+                            color={timerActive === 'left' ? colors.primaryInk : colors.text}
                           />
                         </Pressable>
                       </View>
 
                       {/* Right Side */}
-                      <View style={[styles.breastCard, { borderColor: timerActive === 'right' ? colors.breast : colors.cardBorder }]}>
+                      <View style={[styles.breastCard, { backgroundColor: colors.card, borderColor: timerActive === 'right' ? colors.breast : colors.cardBorder }]}>
                         <ThemedText type="smallBold" style={{ color: colors.textSecondary }}>RIGHT SIDE</ThemedText>
                         <ThemedText
-                          style={[styles.timerDigit, { color: rightSeconds > 0 ? colors.breast : colors.text }]}
+                          style={[styles.timerDigit, { color: rightSeconds > 0 ? colors.breastInk : colors.text }]}
                           numberOfLines={1}
                           maxFontSizeMultiplier={1}
                         >
@@ -412,7 +420,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                           <AppIcon
                             name={timerActive === 'right' ? 'pause' : 'play'}
                             size={18}
-                            color={timerActive === 'right' ? colors.primary : colors.text}
+                            color={timerActive === 'right' ? colors.primaryInk : colors.text}
                           />
                         </Pressable>
                       </View>
@@ -422,7 +430,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                     {lastBreastUsed && (
                       <View style={[styles.infoBadge, { backgroundColor: colors.backgroundSelected, marginTop: Spacing.two }]}>
                         <ThemedText type="small">
-                          Last nursed side: <ThemedText type="smallBold" style={{ color: colors.primary }}>{lastBreastUsed.toUpperCase()}</ThemedText>
+                          Last nursed side: <ThemedText type="smallBold" style={{ color: colors.primaryInk }}>{lastBreastUsed.toUpperCase()}</ThemedText>
                         </ThemedText>
                       </View>
                     )}
@@ -458,7 +466,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                         <TextInput
                           style={[styles.manualTextInput, { color: colors.text, backgroundColor: colors.background }]}
                           placeholder="0"
-                          placeholderTextColor={colors.textSecondary + '70'}
+                          placeholderTextColor={colors.textSecondary}
                           value={leftManualMins}
                           onChangeText={(val) => {
                             const num = val.replace(/[^0-9]/g, '');
@@ -474,7 +482,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                         <TextInput
                           style={[styles.manualTextInput, { color: colors.text, backgroundColor: colors.background }]}
                           placeholder="0"
-                          placeholderTextColor={colors.textSecondary + '70'}
+                          placeholderTextColor={colors.textSecondary}
                           value={rightManualMins}
                           onChangeText={(val) => {
                             const num = val.replace(/[^0-9]/g, '');
@@ -503,8 +511,8 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                           ]}
                         >
                           <View style={styles.toggleBtnInner}>
-                            <AppIcon name="arrowLeft" size={14} color={manualSide === 'left' ? colors.breast : colors.text} />
-                            <ThemedText type="smallBold" style={{ color: manualSide === 'left' ? colors.breast : colors.text }}>
+                            <AppIcon name="arrowLeft" size={14} color={manualSide === 'left' ? colors.breastInk : colors.text} />
+                            <ThemedText type="smallBold" style={{ color: manualSide === 'left' ? colors.breastInk : colors.text }}>
                               LEFT SIDE
                             </ThemedText>
                           </View>
@@ -522,8 +530,8 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                           ]}
                         >
                           <View style={styles.toggleBtnInner}>
-                            <AppIcon name="arrowRight" size={14} color={manualSide === 'right' ? colors.breast : colors.text} />
-                            <ThemedText type="smallBold" style={{ color: manualSide === 'right' ? colors.breast : colors.text }}>
+                            <AppIcon name="arrowRight" size={14} color={manualSide === 'right' ? colors.breastInk : colors.text} />
+                            <ThemedText type="smallBold" style={{ color: manualSide === 'right' ? colors.breastInk : colors.text }}>
                               RIGHT SIDE
                             </ThemedText>
                           </View>
@@ -554,7 +562,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                       },
                     ]}
                   >
-                    <ThemedText type="smallBold" style={{ color: bottleType === 'formula' ? '#FFFFFF' : colors.text }}>
+                    <ThemedText type="smallBold" style={{ color: bottleType === 'formula' ? colors.onAccent : colors.text }}>
                       FORMULA
                     </ThemedText>
                   </Pressable>
@@ -570,14 +578,14 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                       },
                     ]}
                   >
-                    <ThemedText type="smallBold" style={{ color: bottleType === 'breastmilk' ? '#FFFFFF' : colors.text }}>
+                    <ThemedText type="smallBold" style={{ color: bottleType === 'breastmilk' ? colors.onAccent : colors.text }}>
                       BREAST MILK
                     </ThemedText>
                   </Pressable>
                 </View>
 
                 {/* Visual Amount Display */}
-                <View style={styles.amountDisplayCard}>
+                <View style={[styles.amountDisplayCard, { backgroundColor: colors.card }]}>
                   <ThemedText style={styles.amountText}>{getVolumeDisplay(bottleAmount)}</ThemedText>
                   <ThemedText type="small" style={{ color: colors.textSecondary }}>Volume logged</ThemedText>
                 </View>
@@ -598,7 +606,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                         },
                       ]}
                     >
-                      <ThemedText type="smallBold" style={{ color: bottleAmount === preset ? colors.primary : colors.text }}>
+                      <ThemedText type="smallBold" style={{ color: bottleAmount === preset ? colors.primaryInk : colors.text }}>
                         {getVolumeDisplay(preset)}
                       </ThemedText>
                     </Pressable>
@@ -646,7 +654,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                   <TextInput
                     style={[styles.input, { color: colors.text, borderColor: colors.cardBorder }]}
                     placeholder="e.g. Rice cereal, mashed avocado"
-                    placeholderTextColor={colors.textSecondary + '70'}
+                    placeholderTextColor={colors.textSecondary}
                     value={foodDescription}
                     onChangeText={setFoodDescription}
                   />
@@ -691,7 +699,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                       >
                         <ThemedText
                           type="smallBold"
-                          style={{ color: active ? '#4A3B18' : colors.text }}
+                          style={{ color: active ? colors.onAccent : colors.text }}
                         >
                           {label}
                         </ThemedText>
@@ -712,8 +720,9 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
               <ThemedText type="smallBold">Notes & Observations</ThemedText>
               <TextInput
                 style={[styles.input, styles.notesInput, { color: colors.text, borderColor: colors.cardBorder }]}
+                accessibilityLabel="Feeding notes"
                 placeholder="Spit up slightly, very hungry, fell asleep..."
-                placeholderTextColor={colors.textSecondary + '70'}
+                placeholderTextColor={colors.textSecondary}
                 value={notes}
                 onChangeText={setNotes}
                 multiline
@@ -737,7 +746,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                 },
               ]}
             >
-              <ThemedText type="bold" style={{ color: '#FFFFFF' }}>
+              <ThemedText type="bold" style={{ color: colors.onAccent }}>
                 SAVE FEEDING SESSION
               </ThemedText>
             </Pressable>
@@ -823,7 +832,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     alignItems: 'center',
     gap: Spacing.two,
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
   },
   timerActions: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.four },
   timerDigit: {
@@ -866,7 +874,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: Spacing.four,
     borderRadius: 16,
-    backgroundColor: 'rgba(0,0,0,0.02)',
   },
   amountText: {
     fontSize: 36,
@@ -936,7 +943,6 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: 1,
-    opacity: 0.1,
   },
   saveButton: {
     paddingVertical: Spacing.three,
