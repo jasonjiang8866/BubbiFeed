@@ -236,6 +236,53 @@ def verify():
     return f"PASS. Closed panels: {closed}. Open panels: {opened}. One 90 ml bottle, original note in History."
 
 
+def verify_history_edits():
+    agent("open", BUNDLE, "--platform", "ios")
+    wait_for_nodes(lambda ns: any(n.get("identifier") == "feeding-overview" for n in ns), "Home did not load")
+    pose("unfold")
+    press_button("Log Feed")
+    press("SOLID")
+    press("Oatmeal", scroll=True)
+    press("SAVE FEEDING SESSION", scroll=True)
+    press_button("History")
+    def edit_button(nodes):
+        return next((n.get("label") for n in nodes if n.get("type") == "Button"
+                     and (n.get("label") or "").startswith("Edit solids at")), None)
+
+    nodes = wait_for_nodes(edit_button, "Missing edit control for saved solids")
+    press_button(edit_button(nodes))
+    pose("fold")
+    food, note = "Pumpkin", "Duo lunch"
+    reveal('id="edit-food"')
+    agent("fill", 'id="edit-food"', food)
+    press("Medium Bowl", scroll=True)
+    reveal('id="edit-notes"')
+    agent("fill", 'id="edit-notes"', note)
+
+    def draft_present(nodes):
+        fields = {n.get("identifier"): n.get("value") for n in nodes}
+        return fields.get("edit-food") == food and fields.get("edit-notes") == note
+
+    for position in ("unfold", "fold"):
+        pose(position)
+        wait_for_nodes(draft_present, f"Food or note changed after {position}")
+        screen(f"solids-draft-{position}")
+    press("Save changes", scroll=True)
+    wait_for_nodes(lambda ns: has_label(ns, food) and edit_button(ns), "Edited meal did not return to History")
+    agent("open", BUNDLE, "--platform", "ios", "--relaunch")
+    press("Care handoff", scroll=True)
+    wait_for_nodes(lambda ns: has_label(ns, "1 solid feed") and has_label(ns, "Solids · Pumpkin"),
+                   "Expected one corrected meal after relaunch")
+    screen("solids-relaunch-handoff")
+    press("Close handoff")
+    press_button("History")
+    nodes = wait_for_nodes(lambda ns: has_label(ns, food) and has_label(ns, note)
+                           and has_label(ns, "medium bowl"), "History lost a corrected field")
+    assert len({n["identifier"] for n in nodes if (n.get("identifier") or "").startswith("history-feed-")}) == 1
+    screen("solids-relaunch-history")
+    return "PASS. Food and note survived unfold and refold. One medium bowl of Pumpkin and its note persisted after relaunch."
+
+
 def panel_axis(nodes):
     frames = {n.get("identifier"): n["rect"] for n in nodes if n.get("rect")}
     readout, controls = frames.get("bedside-readout"), frames.get("bedside-controls")
@@ -336,7 +383,8 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     try:
         flow = os.environ.get("DUO_FLOW", "bottle")
-        result = {"bottle": verify, "bedside": verify_bedside, "handoff": verify_handoff, "appearance": verify_appearance}[flow]()
+        result = {"bottle": verify, "bedside": verify_bedside, "handoff": verify_handoff, "appearance": verify_appearance,
+                  "history-edits": verify_history_edits}[flow]()
     except Exception as exc:
         result = f"FAIL: {exc}" if isinstance(exc, (AssertionError, KeyError)) else f"FAIL: {type(exc).__name__}"
         (OUT / "results.txt").write_text(result + "\n")

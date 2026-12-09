@@ -24,7 +24,7 @@ import { useToast } from '@/components/toast';
 import { FEED_TYPE_COLOR, FEED_TYPE_ICON } from '@/constants/feed-icons';
 import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
 import { formatNursingTime, useDisplayClock } from '@/hooks/use-display-clock';
-import { NursingSession, NursingSessionChangedError, NursingSide, nursingDurations, ActiveBabyChangedError, AppSettings, BabyProfile, FeedingLog, FeedingType, newLogId, StorageService } from '@/utils/storage';
+import { NursingSession, NursingSessionChangedError, NursingSide, nursingDurations, ActiveBabyChangedError, AppSettings, BabyProfile, FeedingLog, FeedingType, newLogId, solidPortions, StorageService } from '@/utils/storage';
 
 export default function LoggerScreen() {
   const [selection, setSelection] = useState<{ baby: BabyProfile; settings: AppSettings } | null>(null);
@@ -683,7 +683,7 @@ function FeedingForm({ activeBaby, settings }: { activeBaby: BabyProfile; settin
                 <ThemedText type="smallBold" style={{ marginTop: Spacing.two }}>Portion Category</ThemedText>
                 <View style={styles.portionRow}>
                   {(['few_bites', 'medium_bowl', 'large_bowl'] as const).map((cat) => {
-                    const label = cat === 'few_bites' ? 'Few Bites' : cat === 'medium_bowl' ? 'Medium Bowl' : 'Large Bowl';
+                    const label = solidPortions[cat];
                     const active = amountCategory === cat;
                     return (
                       <Pressable

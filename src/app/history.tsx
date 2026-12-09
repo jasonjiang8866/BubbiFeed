@@ -10,7 +10,7 @@ import {
 import { useTheme } from '@/hooks/use-theme';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BottleEditor } from '@/components/bottle-editor';
+import { FeedingEditor, feedNames } from '@/components/feeding-editor';
 import { useToast } from '@/components/toast';
 import AppIcon from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
@@ -218,9 +218,11 @@ export default function HistoryScreen() {
                               <ThemedText type="small" style={{ color: colors.textSecondary }}>
                                 {getLogTime(log.timestamp)}
                               </ThemedText>
-                              {log.type === 'bottle' && log.details.bottle && (
+                              {log.details[log.type] && (
                                 <Pressable accessibilityRole="button"
-                                  accessibilityLabel={`Edit bottle ${getVolumeDisplay(log.details.bottle.amount)} at ${getLogTime(log.timestamp)}`}
+                                  accessibilityLabel={log.type === 'bottle' && log.details.bottle
+                                    ? `Edit bottle ${getVolumeDisplay(log.details.bottle.amount)} at ${getLogTime(log.timestamp)}`
+                                    : `Edit ${feedNames[log.type].toLowerCase()} at ${getLogTime(log.timestamp)}`}
                                   onPress={() => setEditing(log)} style={styles.editBtn}>
                                   <AppIcon name="edit" size={18} color={colors.text} />
                                 </Pressable>
@@ -302,10 +304,10 @@ export default function HistoryScreen() {
       </SafeAreaView>
 
       {editing && (
-        <BottleEditor key={editing.id} original={editing} onClose={() => setEditing(null)}
+        <FeedingEditor key={editing.id} original={editing} onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
-            show({ title: 'Bottle updated' });
+            show({ title: `${feedNames[editing.type]} updated` });
             void loadHistory().catch(() => show({ title: 'Could not reload feeding history' }));
           }} />
       )}

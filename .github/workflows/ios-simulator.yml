@@ -10,7 +10,7 @@ on:
           - Standard iPhone
           - iPhone Duo
       duo_flow:
-        description: Flow to verify on iPhone Duo
+        description: Acceptance flow (history-edits supports both devices)
         type: choice
         default: bottle
         options:
@@ -18,6 +18,7 @@ on:
           - bedside
           - handoff
           - appearance
+          - history-edits
 permissions:
   contents: read
 concurrency:
@@ -121,6 +122,7 @@ jobs:
         timeout-minutes: 12
         env:
           EVIDENCE_DIR: ${{ runner.temp }}/ios-evidence
+          IPHONE_FLOW: ${{ inputs.duo_flow }}
         run: eas simulator:exec python ../qa/tests/ios/feeding.py
       - name: Stop the simulator
         if: always() && steps.simulator.outcome != 'skipped'
