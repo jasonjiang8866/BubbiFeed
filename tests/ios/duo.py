@@ -273,7 +273,11 @@ def verify_history_edits():
         nodes = wait_for_nodes(draft_present, f"Food, portion or note changed after {position}")
         screen(f"solids-draft-{position}")
     if any(n.get("type") == "Keyboard" for n in nodes):
-        agent("keyboard", "dismiss")
+        # A multiline keyboard has no Done button. Tap the visible Notes heading
+        # inside the sheet to unfocus the editor as a caregiver would.
+        rect = next(n["rect"] for n in nodes if n.get("type") == "StaticText" and n.get("label") == "Notes")
+        agent("press", str(round(rect["x"] + rect["width"] / 2)), str(round(rect["y"] + rect["height"] / 2)))
+        wait_for_nodes(lambda ns: not any(n.get("type") == "Keyboard" for n in ns), "Keyboard still covers Save")
     press("Save changes", scroll=True)
     wait_for_nodes(lambda ns: has_label(ns, food) and edit_button(ns), "Edited meal did not return to History")
     agent("open", BUNDLE, "--platform", "ios", "--relaunch")
