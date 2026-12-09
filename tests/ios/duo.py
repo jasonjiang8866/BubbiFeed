@@ -245,6 +245,7 @@ def verify_history_edits():
     press("Oatmeal", scroll=True)
     press("SAVE FEEDING SESSION", scroll=True)
     press_button("History")
+
     def edit_button(nodes):
         return next((n.get("label") for n in nodes if n.get("type") == "Button"
                      and (n.get("label") or "").startswith("Edit solids at")), None)
@@ -255,18 +256,24 @@ def verify_history_edits():
     food, note = "Pumpkin", "Duo lunch"
     reveal('id="edit-food"')
     agent("fill", 'id="edit-food"', food)
+    # The outer keyboard can cover the next field, even when it is in the accessibility tree.
+    agent("keyboard", "return")
     press("Medium Bowl", scroll=True)
     reveal('id="edit-notes"')
     agent("fill", 'id="edit-notes"', note)
 
     def draft_present(nodes):
         fields = {n.get("identifier"): n.get("value") for n in nodes}
-        return fields.get("edit-food") == food and fields.get("edit-notes") == note
+        selected = any(n.get("label") == "Medium Bowl" and "checked" in (n.get("value") or "")
+                       and "unchecked" not in n["value"] for n in nodes)
+        return fields.get("edit-food") == food and fields.get("edit-notes") == note and selected
 
     for position in ("unfold", "fold"):
         pose(position)
-        wait_for_nodes(draft_present, f"Food or note changed after {position}")
+        nodes = wait_for_nodes(draft_present, f"Food, portion or note changed after {position}")
         screen(f"solids-draft-{position}")
+    if any(n.get("type") == "Keyboard" for n in nodes):
+        agent("keyboard", "dismiss")
     press("Save changes", scroll=True)
     wait_for_nodes(lambda ns: has_label(ns, food) and edit_button(ns), "Edited meal did not return to History")
     agent("open", BUNDLE, "--platform", "ios", "--relaunch")
@@ -277,7 +284,8 @@ def verify_history_edits():
     press("Close handoff")
     press_button("History")
     nodes = wait_for_nodes(lambda ns: has_label(ns, food) and has_label(ns, note)
-                           and has_label(ns, "medium bowl"), "History lost a corrected field")
+                           and any((n.get("label") or "").lower() == "medium bowl" for n in ns),
+                           "History lost a corrected field")
     assert len({n["identifier"] for n in nodes if (n.get("identifier") or "").startswith("history-feed-")}) == 1
     screen("solids-relaunch-history")
     return "PASS. Food and note survived unfold and refold. One medium bowl of Pumpkin and its note persisted after relaunch."
