@@ -1,5 +1,4 @@
 import type { AppIconName } from '@/components/app-icon';
-import type { ThemeColor } from '@/constants/theme';
 
 export type FeedType = 'breast' | 'bottle' | 'solid';
 
@@ -13,11 +12,11 @@ export const FEED_TYPE_ICON: Record<FeedType, AppIconName> = {
   solid: 'apple',
 };
 
-export const FEED_TYPE_COLOR: Record<FeedType, ThemeColor> = {
+export const FEED_TYPE_COLOR = {
   breast: 'breast',
   bottle: 'bottle',
   solid: 'solid',
-};
+} as const satisfies Record<FeedType, FeedType>;
 
 /** Empty-state / generic food icon. */
 export const FOOD_EMPTY_ICON: AppIconName = 'utensils';

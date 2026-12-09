@@ -3,9 +3,12 @@ import { StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, { Easing, Keyframe } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { useTheme } from '@/hooks/use-theme';
+
 const DURATION = 600;
 
 export function AnimatedSplashOverlay() {
+  const colors = useTheme();
   const { height } = useWindowDimensions();
   const [visible, setVisible] = useState(true);
 
@@ -38,7 +41,7 @@ export function AnimatedSplashOverlay() {
           scheduleOnRN(setVisible, false);
         }
       })}
-      style={styles.backgroundSolidColor}
+      style={[styles.backgroundSolidColor, { backgroundColor: colors.background }]}
     />
   );
 }
@@ -46,7 +49,6 @@ export function AnimatedSplashOverlay() {
 const styles = StyleSheet.create({
   backgroundSolidColor: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#FFF9F6',
     zIndex: 1000,
   },
 });

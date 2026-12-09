@@ -92,7 +92,7 @@ export function CareHandoff({ summary, onClose }: Props) {
           </View>
           {manual ? <ThemedText type="small">Select the summary text to copy it.</ThemedText> : (
             <Pressable accessibilityRole="button" onPress={share} style={[styles.share, { backgroundColor: colors.bottle }]}>
-              <ThemedText type="bold" style={{ color: '#203332' }}>{copy ? 'Copy handoff' : 'Share handoff'}</ThemedText>
+              <ThemedText type="bold" style={{ color: colors.onAccent }}>{copy ? 'Copy handoff' : 'Share handoff'}</ThemedText>
             </Pressable>
           )}
           {feedback ? <ThemedText accessibilityLiveRegion="polite" type="small">{feedback}</ThemedText> : null}

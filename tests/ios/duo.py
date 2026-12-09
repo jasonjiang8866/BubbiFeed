@@ -110,6 +110,51 @@ def handoff_layout(nodes, wide):
     return overview["y"] >= recent["y"] + recent["height"] - 2
 
 
+def verify_appearance():
+    from PIL import Image
+
+    def check_color(name, rgb):
+        for _ in range(4):
+            screen(name)
+            with Image.open(OUT / f"{name}.png") as source:
+                image = source.convert("RGB")
+            image.thumbnail((180, 180))
+            matches = sum(1 for pixel in image.getdata() if max(abs(a - b) for a, b in zip(pixel, rgb)) <= 4)
+            if matches > image.width * image.height * 0.025:
+                return
+            time.sleep(0.5)
+        raise AssertionError(f"{name}: expected {rgb} on screen, got {matches} matching samples")
+
+    def select(option):
+        agent("press", f'id="appearance-{option.lower()}"', "--raw")
+
+    def tab(label):
+        agent("press", f'role=button label="{label}"')
+
+    pose("unfold")
+    agent("open", BUNDLE, "--platform", "ios")
+    tab("Settings")
+    for mode in ("Light", "Dark"):
+        select(mode)
+        check_color(f"classic-{mode.lower()}", (255, 249, 246) if mode == "Light" else (31, 25, 22))
+    select("Nyonya")
+    check_color("nyonya-dark", (16, 41, 35))
+    tab("Home")
+    press_button("Care handoff")
+    check_color("nyonya-dark-handoff", (16, 41, 35))
+    pose("fold")
+    check_color("nyonya-dark-handoff-folded", (16, 41, 35))
+    press_button("Close handoff")
+    agent("open", BUNDLE, "--platform", "ios", "--relaunch")
+    wait_for_nodes(lambda ns: has_label(ns, "Welcome back!"), "Home did not reopen")
+    check_color("nyonya-dark-relaunch", (16, 41, 35))
+    tab("Settings")
+    select("Light")
+    check_color("nyonya-light", (248, 246, 235))
+    select("System")
+    return "PASS. Both Classic and Nyonya rendered in light and dark. Nyonya dark persisted across a fold, handoff, and cold relaunch."
+
+
 def verify_handoff():
     pose("unfold")
     agent("open", BUNDLE, "--platform", "ios")
@@ -291,7 +336,7 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     try:
         flow = os.environ.get("DUO_FLOW", "bottle")
-        result = {"bottle": verify, "bedside": verify_bedside, "handoff": verify_handoff}[flow]()
+        result = {"bottle": verify, "bedside": verify_bedside, "handoff": verify_handoff, "appearance": verify_appearance}[flow]()
     except Exception as exc:
         result = f"FAIL: {exc}" if isinstance(exc, (AssertionError, KeyError)) else f"FAIL: {type(exc).__name__}"
         (OUT / "results.txt").write_text(result + "\n")

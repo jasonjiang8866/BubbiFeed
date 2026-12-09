@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppIcon, { AppIconName } from '@/components/app-icon';
 import { ThemedText } from '@/components/themed-text';
-import { ThemeColor } from '@/constants/theme';
+import type { FeedType } from '@/constants/feed-icons';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -22,7 +22,7 @@ export interface ToastOptions {
   description?: string;
   icon?: AppIconName;
   /** Theme color key used to tint the icon chip. Default 'success'. */
-  tone?: ThemeColor;
+  tone?: FeedType | 'success';
   duration?: number;
 }
 
@@ -62,7 +62,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       <View style={[styles.overlay, { top: insets.top + 8 }]} pointerEvents="none">
         {toasts.map((t) => {
-          const tone = colors[t.tone ?? 'success'];
+          const tone = t.tone ?? 'success';
+          const ink = tone === 'success' ? colors.success : colors[`${tone}Ink`];
           return (
             <Animated.View
               key={t.id}
@@ -73,8 +74,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 { backgroundColor: colors.card, borderColor: colors.cardBorder },
               ]}
             >
-              <View style={[styles.iconChip, { backgroundColor: tone + '26' }]}>
-                <AppIcon name={t.icon ?? 'milk'} size={18} color={tone} />
+              <View style={[styles.iconChip, { backgroundColor: colors[tone] + '26' }]}>
+                <AppIcon name={t.icon ?? 'milk'} size={18} color={ink} />
               </View>
               <View style={{ flex: 1 }}>
                 <ThemedText type="bold" style={styles.title}>

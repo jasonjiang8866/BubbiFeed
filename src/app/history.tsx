@@ -135,7 +135,7 @@ export default function HistoryScreen() {
             History Feed
           </ThemedText>
           <ThemedText type="small" style={{ color: colors.textSecondary }}>
-            Timeline tracker for <ThemedText type="smallBold" style={{ color: colors.primary }}>{activeBaby?.name || 'Nursery Baby'}</ThemedText>
+            Timeline tracker for <ThemedText type="smallBold" style={{ color: colors.primaryInk }}>{activeBaby?.name || 'Nursery Baby'}</ThemedText>
           </ThemedText>
         </View>
 
@@ -158,7 +158,7 @@ export default function HistoryScreen() {
               >
                 <ThemedText
                   type="smallBold"
-                  style={{ color: active ? '#FFFFFF' : colors.textSecondary }}
+                  style={{ color: active ? colors.onAccent : colors.textSecondary }}
                 >
                   {type.toUpperCase()}
                 </ThemedText>
@@ -207,9 +207,9 @@ export default function HistoryScreen() {
 
                         {/* Timeline Card */}
                         <ThemedView type="backgroundElement" style={styles.logCard}>
-                          <View style={styles.cardHeader}>
+                          <View style={[styles.cardHeader, { borderBottomColor: colors.cardBorder }]}>
                             <View style={styles.typeBadgeRow}>
-                              <AppIcon name={FEED_TYPE_ICON[log.type]} size={16} color={themeColor} />
+                              <AppIcon name={FEED_TYPE_ICON[log.type]} size={16} color={colors[`${log.type}Ink`]} />
                               <ThemedText type="bold" style={{ textTransform: 'capitalize' }}>
                                 {log.type} Feed
                               </ThemedText>
@@ -242,12 +242,12 @@ export default function HistoryScreen() {
                             {log.type === 'breast' && log.details.breast && (
                               <View style={styles.detailsRow}>
                                 <View style={[styles.subBadge, { backgroundColor: colors.breast + '20' }]}>
-                                  <ThemedText type="smallBold" style={{ color: colors.breast }}>
+                                  <ThemedText type="smallBold" style={{ color: colors.breastInk }}>
                                     L: {formatDuration(log.details.breast.leftDuration)}
                                   </ThemedText>
                                 </View>
                                 <View style={[styles.subBadge, { backgroundColor: colors.breast + '20' }]}>
-                                  <ThemedText type="smallBold" style={{ color: colors.breast }}>
+                                  <ThemedText type="smallBold" style={{ color: colors.breastInk }}>
                                     R: {formatDuration(log.details.breast.rightDuration)}
                                   </ThemedText>
                                 </View>
@@ -257,12 +257,12 @@ export default function HistoryScreen() {
                             {log.type === 'bottle' && log.details.bottle && (
                               <View style={styles.detailsRow}>
                                 <View style={[styles.subBadge, { backgroundColor: colors.bottle + '20' }]}>
-                                  <ThemedText type="smallBold" style={{ color: colors.bottle }}>
+                                  <ThemedText type="smallBold" style={{ color: colors.bottleInk }}>
                                     {getVolumeDisplay(log.details.bottle.amount)}
                                   </ThemedText>
                                 </View>
                                 <View style={[styles.subBadge, { backgroundColor: colors.bottle + '20' }]}>
-                                  <ThemedText type="smallBold" style={{ color: colors.bottle, textTransform: 'uppercase' }}>
+                                  <ThemedText type="smallBold" style={{ color: colors.bottleInk, textTransform: 'uppercase' }}>
                                     {log.details.bottle.bottleType === 'breastmilk' ? 'Breast Milk' : 'Formula'}
                                   </ThemedText>
                                 </View>
@@ -272,12 +272,12 @@ export default function HistoryScreen() {
                             {log.type === 'solid' && log.details.solid && (
                               <View style={styles.detailsRow}>
                                 <View style={[styles.subBadge, { backgroundColor: colors.solid + '20' }]}>
-                                  <ThemedText type="smallBold" style={{ color: colors.solid === '#FFD97D' ? '#6B4E00' : colors.solid }}>
+                                  <ThemedText type="smallBold" style={{ color: colors.solidInk }}>
                                     {log.details.solid.foodDescription}
                                   </ThemedText>
                                 </View>
                                 <View style={[styles.subBadge, { backgroundColor: colors.solid + '20' }]}>
-                                  <ThemedText type="smallBold" style={{ color: colors.solid === '#FFD97D' ? '#6B4E00' : colors.solid, textTransform: 'capitalize' }}>
+                                  <ThemedText type="smallBold" style={{ color: colors.solidInk, textTransform: 'capitalize' }}>
                                     {log.details.solid.amountCategory.replace('_', ' ')}
                                   </ThemedText>
                                 </View>
@@ -323,7 +323,7 @@ export default function HistoryScreen() {
           
           <ThemedView type="backgroundElement" style={[styles.modalCard, { borderColor: colors.backgroundSelected }]}>
             <View style={[styles.modalIconContainer, { backgroundColor: colors.breast + '20' }]}>
-              <AppIcon name="trash" size={24} color={colors.breast} />
+              <AppIcon name="trash" size={24} color={colors.breastInk} />
             </View>
 
             <ThemedText type="bold" style={styles.modalTitle}>
@@ -361,7 +361,7 @@ export default function HistoryScreen() {
                   },
                 ]}
               >
-                <ThemedText type="smallBold" style={{ color: '#FFFFFF' }}>
+                <ThemedText type="smallBold" style={{ color: colors.onAccent }}>
                   Delete
                 </ThemedText>
               </Pressable>
@@ -469,7 +469,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.03)',
     paddingBottom: Spacing.one,
   },
   typeBadgeRow: {

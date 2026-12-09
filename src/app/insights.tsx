@@ -79,7 +79,7 @@ export default function InsightsScreen() {
               Nursery Insights
             </ThemedText>
             <ThemedText type="small" style={{ color: colors.textSecondary }}>
-              Last 7 days for <ThemedText type="smallBold" style={{ color: colors.primary }}>{snapshot.babyName}</ThemedText>
+              Last 7 days for <ThemedText type="smallBold" style={{ color: colors.primaryInk }}>{snapshot.babyName}</ThemedText>
             </ThemedText>
           </ThemedView>
 
@@ -87,7 +87,7 @@ export default function InsightsScreen() {
           <View style={styles.kpiGrid}>
             {/* KPI 1 */}
             <ThemedView type="backgroundElement" style={styles.kpiCard}>
-              <AppIcon name="baby" size={22} color={colors.breast} />
+              <AppIcon name="baby" size={22} color={colors.breastInk} />
               <ThemedText type="small" style={{ color: colors.textSecondary }}>Total nursing time</ThemedText>
               <ThemedText type="bold" style={styles.kpiValue}>
                 {Math.round(week.nursingSeconds / 60)} <ThemedText type="small">min</ThemedText>
@@ -96,7 +96,7 @@ export default function InsightsScreen() {
 
             {/* KPI 2 */}
             <ThemedView type="backgroundElement" style={styles.kpiCard}>
-              <AppIcon name="milk" size={22} color={colors.bottle} />
+              <AppIcon name="milk" size={22} color={colors.bottleInk} />
               <ThemedText type="small" style={{ color: colors.textSecondary }}>Total bottle volume</ThemedText>
               <ThemedText type="bold" style={styles.kpiValue}>
                 {getVolumeDisplay(week.bottleMl)}
@@ -108,7 +108,7 @@ export default function InsightsScreen() {
           <ThemedView type="backgroundElement" style={styles.card}>
             <ThemedText type="subtitle" style={styles.cardTitle}>Daily bottle volume</ThemedText>
             {week.counts.bottle === 0 ? (
-              <View style={styles.emptyChart}>
+              <View style={[styles.emptyChart, { borderColor: colors.cardBorder }]}>
                 <ThemedText type="small" style={{ color: colors.textSecondary }}>
                   No bottles recorded in the last 7 days.
                 </ThemedText>
@@ -118,13 +118,13 @@ export default function InsightsScreen() {
                 <View style={styles.barChartContainer}>
                   {week.days.map(day => (
                     <View key={day.key} style={styles.chartColumn}>
-                      <View style={styles.barTrack}>
+                      <View style={[styles.barTrack, { backgroundColor: colors.backgroundSelected }]}>
                         <View
                           style={[
                             styles.barFill,
                             {
                               height: `${day.bottleMl / maxBottleMl * 100}%`,
-                              backgroundColor: colors.bottle,
+                              backgroundColor: colors.bottleInk,
                             },
                           ]}
                         />
@@ -242,7 +242,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderStyle: 'dashed',
     borderRadius: 12,
-    borderColor: 'rgba(0,0,0,0.1)',
   },
   chartWrapper: {
     marginTop: Spacing.two,
@@ -261,7 +260,6 @@ const styles = StyleSheet.create({
   barTrack: {
     width: 14,
     height: 100,
-    backgroundColor: 'rgba(0,0,0,0.03)',
     borderRadius: 7,
     justifyContent: 'flex-end',
     overflow: 'hidden',

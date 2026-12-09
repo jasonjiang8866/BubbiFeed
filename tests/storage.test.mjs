@@ -163,3 +163,15 @@ test('editing a bottle is scoped to its baby, retryable and cannot restore a del
   await assert.rejects(store.updateBottle(original, correction), /no longer/);
   assert.deepEqual(await store.getAllLogs(), [other]);
 });
+
+test('appearance upgrades old settings and shares the profile/settings write queue', async () => {
+  const key = '@feedmybaby_settings_v1';
+  for (const [legacy, expected] of [[{}, 'system'], [{ isDarkMode: false }, 'system'], [{ isDarkMode: true }, 'dark'],
+    [{ isDarkMode: true, colorMode: 'system' }, 'system'], [{ colorMode: 'broken', themeStyle: 'broken' }, 'system']]) {
+    values.set(key, JSON.stringify({ activeBabyId: 'B', volumeUnit: 'oz', ...legacy }));
+    assert.deepEqual(await store.getSettings(), { activeBabyId: 'B', volumeUnit: 'oz', colorMode: expected, themeStyle: 'classic' });
+  }
+  await Promise.all([store.saveSettings({ themeStyle: 'nyonya' }), store.saveSettings({ colorMode: 'dark' }),
+    store.saveSettings({ activeBabyId: 'A' })]);
+  assert.deepEqual(await store.getSettings(), { activeBabyId: 'A', volumeUnit: 'oz', colorMode: 'dark', themeStyle: 'nyonya' });
+});
