@@ -119,23 +119,23 @@ class FeedingDevice:
             time.sleep(0.2)
         raise AssertionError(f"Expected a text field containing {value}")
 
-    def save_with_keyboard(self, evidence):
-        self.checkpoint("save the profile with the keyboard open")
+    def save_with_keyboard(self, evidence, button_label="Save Baby", destination="Baby Profiles"):
+        self.checkpoint(f"tap {button_label} with the keyboard open")
         keyboard = self.driver.find_element(AppiumBy.CLASS_NAME, "XCUIElementTypeKeyboard")
         top = keyboard.rect["y"]
         x = self.driver.get_window_size()["width"] // 2
         for _ in range(5):
-            buttons = self.match("Save Baby", visible=False)
+            buttons = self.match(button_label, visible=False)
             if buttons:
                 button = buttons[0]
                 bounds = button.rect
                 if button.is_displayed() and 65 < bounds["y"] and bounds["y"] + bounds["height"] < top:
-                    assert self.driver.is_keyboard_shown(), "Keyboard closed before tapping Save Baby"
+                    assert self.driver.is_keyboard_shown(), f"Keyboard closed before tapping {button_label}"
                     self.screen(evidence)
                     self.driver.execute_script("mobile: tap", {
                         "x": bounds["x"] + bounds["width"] // 2, "y": bounds["y"] + bounds["height"] // 2,
                     })
-                    self.find("Baby Profiles", scroll=True, direction="down")
+                    self.find(destination, scroll=True, direction="down")
                     for _ in range(8):
                         if not self.driver.is_keyboard_shown():
                             return
@@ -145,7 +145,7 @@ class FeedingDevice:
             self.driver.execute_script("mobile: dragFromToForDuration", {
                 "duration": 0.4, "fromX": x, "toX": x, "fromY": int(top * 0.85), "toY": int(top * 0.35),
             })
-        raise AssertionError("Save Baby did not scroll above the keyboard")
+        raise AssertionError(f"{button_label} did not scroll above the keyboard")
 
     def nursing(self):
         self.tab("Log Feed")
@@ -237,6 +237,45 @@ class FeedingDevice:
         if done:
             self.find(label).send_keys("\n")
 
+    def history_edits(self):
+        self.tab("Log Feed")
+        self.press("BREAST", scroll=True, direction="down")
+        self.press("Start left timer", scroll=True)
+        self.find("Pause left timer")
+        time.sleep(2)
+        self.press("SAVE FEEDING SESSION", scroll=True)
+        self.tab("History")
+        self.press("Edit nursing at", prefix=True, scroll=True)
+        self.replace_field("Left nursing duration", "01:17", done=True)
+        self.replace_field("Right nursing duration", "00:13", done=True)
+        self.press("Change feeding time", scroll=True)
+        self.press("Yesterday", scroll=True)
+        self.replace_field("Feeding time in 24-hour format", "2355", done=True)
+        self.press("Save changes", scroll=True)
+        self.find("Yesterday", scroll=True)
+        self.press("Edit nursing at", prefix=True, scroll=True)
+        self.expect_input("01:17")
+        self.expect_input("00:13")
+        field = self.find("Nursing notes", scroll=True)
+        field.click()
+        field.send_keys("Settled after nursing")
+        self.save_with_keyboard("nursing-notes-draft", "Save changes", "Yesterday")
+        assert self.driver.terminate_app(BUNDLE), "App did not terminate"
+        self.driver.activate_app(BUNDLE)
+        self.tab("History")
+        self.find("Yesterday", scroll=True)
+        self.find("L: 1m 17s", scroll=True)
+        self.find("R: 13s", scroll=True)
+        self.find('"Settled after nursing"', scroll=True)
+        rows = self.match("Edit nursing at", prefix=True, visible=False)
+        assert len(rows) == 1, "Expected exactly one corrected nursing record"
+        assert re.search(r"(11|23):55", rows[0].get_attribute("label")), "Lost corrected time"
+        self.screen("nursing-correction-relaunched")
+        self.tab("Home")
+        self.press("Care handoff", scroll=True)
+        self.find("Nursing · L 1 min 17 sec · R 13 sec", scroll=True)
+        self.screen("nursing-correction-handoff")
+
     def night_bottle(self):
         self.tab("Home")
         self.press("Switch to Basil", prefix=True, scroll=True, direction="down")
@@ -321,6 +360,8 @@ def main():
     try:
         driver.activate_app(BUNDLE)
         device = FeedingDevice(driver)
+        if os.environ.get("IPHONE_FLOW") == "history-edits":
+            return 0 if device.run_flow("history-edits", device.history_edits) else 1
         bottles = device.run_flow("bottle-solid", device.bottle_and_solid)
         nursing = device.run_flow("nursing", device.nursing)
         night = device.run_flow("night-bottle", device.night_bottle) if nursing else False

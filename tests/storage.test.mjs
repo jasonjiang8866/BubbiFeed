@@ -175,3 +175,38 @@ test('appearance upgrades old settings and shares the profile/settings write que
     store.saveSettings({ activeBabyId: 'A' })]);
   assert.deepEqual(await store.getSettings(), { activeBabyId: 'A', volumeUnit: 'oz', colorMode: 'dark', themeStyle: 'nyonya' });
 });
+
+test('nursing and solids revisions are isolated, retryable and preserve untouched details', async () => {
+  const timestamp = '2026-12-08T15:55:00.000Z';
+  const breast = { id: 'nurse', babyId: 'A', type: 'breast', timestamp,
+    details: { breast: { leftDuration: 77, rightDuration: 9, lastBreastUsed: 'right' } } };
+  const solid = { id: 'solid', babyId: 'A', type: 'solid', timestamp,
+    details: { solid: { foodDescription: 'Pear', amountCategory: 'few_bites' } } };
+  const other = { ...breast, id: 'other', babyId: 'B' };
+  await Promise.all([breast, solid, other].map(log => store.saveLog(log)));
+  const timer = await store.setNursingSide('A', null, 'left', 1000);
+  const edit = { type: 'breast', timestamp, notes: 'overnight', leftDuration: 77, rightDuration: 9 };
+  for (const values of [[0, 0], [-1, 9], [1.2, 9], [Infinity, 9]]) {
+    await assert.rejects(store.updateFeeding(breast, { ...edit, leftDuration: values[0], rightDuration: values[1] }));
+  }
+  await store.saveSettings({ activeBabyId: 'B' });
+  await assert.rejects(store.updateFeeding(breast, edit));
+  await store.saveSettings({ activeBabyId: 'A' });
+  failWrite = true;
+  await assert.rejects(store.updateFeeding(breast, edit), /disk full/);
+  failWrite = false;
+  await store.updateFeeding(breast, edit);
+  await store.updateFeeding(breast, edit);
+  await assert.rejects(store.updateFeeding(breast, { ...edit, leftDuration: 123 }), /changed/);
+
+  const correction = { type: 'solid', timestamp, foodDescription: '  Oats  ', amountCategory: 'medium_bowl' };
+  await assert.rejects(store.updateFeeding(solid, { ...correction, foodDescription: ' ' }));
+  await assert.rejects(store.updateFeeding(solid, { ...correction, amountCategory: 'other' }));
+  await store.updateFeeding(solid, correction);
+  await assert.rejects(store.updateFeeding(solid, { ...correction, foodDescription: 'Rice' }), /changed/);
+  assert.deepEqual(await store.getAllLogs(), [{ ...breast, notes: 'overnight' },
+    { ...solid, details: { solid: { foodDescription: 'Oats', amountCategory: 'medium_bowl' } } }, other]);
+  assert.deepEqual(await store.getNursingSession('A'), timer);
+  await store.deleteLog(solid.id);
+  await assert.rejects(store.updateFeeding(solid, correction), /no longer/);
+});

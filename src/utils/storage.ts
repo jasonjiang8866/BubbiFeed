@@ -186,6 +186,66 @@ function checkSession(current: NursingSession | null, expected: NursingSession |
   }
 }
 
+export const solidPortions = {
+  few_bites: 'Few Bites',
+  medium_bowl: 'Medium Bowl',
+  large_bowl: 'Large Bowl',
+} as const satisfies Record<SolidDetails['amountCategory'], string>;
+
+type DetailEdit =
+  | ({ type: 'bottle' } & Pick<BottleDetails, 'amount'>)
+  | ({ type: 'breast' } & Pick<BreastDetails, 'leftDuration' | 'rightDuration'>)
+  | ({ type: 'solid' } & SolidDetails);
+
+export type FeedingEdit = { timestamp: string; notes?: string } & DetailEdit;
+
+function correctedDetails(edit: DetailEdit) {
+  switch (edit.type) {
+    case 'bottle':
+      if (!Number.isFinite(edit.amount) || edit.amount <= 0) throw new Error('Enter a volume greater than zero in ml.');
+      return { amount: edit.amount };
+    case 'breast': {
+      const { leftDuration, rightDuration } = edit;
+      if (![leftDuration, rightDuration].every(n => Number.isSafeInteger(n) && n >= 0) || leftDuration + rightDuration === 0) {
+        throw new Error('Enter at least one second of nursing time.');
+      }
+      return { leftDuration, rightDuration };
+    }
+    case 'solid': {
+      const foodDescription = edit.foodDescription.trim();
+      if (!foodDescription) throw new Error('Enter the food eaten.');
+      if (!Object.hasOwn(solidPortions, edit.amountCategory)) throw new Error('Choose a portion.');
+      return { foodDescription, amountCategory: edit.amountCategory };
+    }
+  }
+}
+
+function updateFeeding(original: FeedingLog, edit: FeedingEdit): Promise<void> {
+  return mutate(async () => {
+    await requireActiveBaby(original.babyId);
+    const logs = await readLogs();
+    const entry = logs.find(log => log.id === original.id && log.babyId === original.babyId);
+    const current = entry?.details[edit.type];
+    const before = original.details[edit.type];
+    if (!entry || original.type !== edit.type || entry.type !== edit.type || !current || !before) {
+      throw new Error('This feed is no longer in history.');
+    }
+    if (!Number.isFinite(Date.parse(edit.timestamp))) throw new Error('Check the feeding time.');
+    const patch = correctedDetails(edit);
+    const fields = Object.entries(patch);
+    if (entry.timestamp === edit.timestamp && entry.notes === edit.notes &&
+        fields.every(([key, value]) => Reflect.get(current, key) === value)) return;
+    if (entry.timestamp !== original.timestamp || entry.notes !== original.notes ||
+        fields.some(([key]) => Reflect.get(current, key) !== Reflect.get(before, key))) {
+      throw new Error('This feed changed. Reopen it to see the latest values.');
+    }
+    Object.assign(current, patch);
+    entry.timestamp = edit.timestamp;
+    entry.notes = edit.notes;
+    await AsyncStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
+  });
+}
+
 export const StorageService = {
   getProfiles: readProfiles,
   getSettings: readSettings,
@@ -299,27 +359,10 @@ export const StorageService = {
     });
   },
 
-  updateBottle(original: FeedingLog, changes: { amount: number; timestamp: string; notes?: string }): Promise<void> {
-    return mutate(async () => {
-      await requireActiveBaby(original.babyId);
-      const logs = await readLogs();
-      const entry = logs.find(log => log.id === original.id && log.babyId === original.babyId);
-      if (!entry || entry.type !== 'bottle' || !entry.details.bottle || !original.details.bottle) {
-        throw new Error('This bottle is no longer in history.');
-      }
-      if (!Number.isFinite(changes.amount) || changes.amount <= 0 || !Number.isFinite(Date.parse(changes.timestamp))) {
-        throw new Error('Check the bottle volume and time.');
-      }
-      if (entry.timestamp === changes.timestamp && entry.notes === changes.notes && entry.details.bottle.amount === changes.amount) return;
-      if (entry.timestamp !== original.timestamp || entry.notes !== original.notes ||
-          entry.details.bottle.amount !== original.details.bottle.amount) {
-        throw new Error('This bottle changed. Reopen it to see the latest values.');
-      }
-      entry.timestamp = changes.timestamp;
-      entry.notes = changes.notes;
-      entry.details.bottle.amount = changes.amount;
-      await AsyncStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(logs));
-    });
+  updateFeeding,
+
+  updateBottle(original: FeedingLog, changes: { amount: number; timestamp: string; notes?: string }) {
+    return updateFeeding(original, { ...changes, type: 'bottle' });
   },
 
   deleteLog(logId: string): Promise<FeedingLog[]> {
